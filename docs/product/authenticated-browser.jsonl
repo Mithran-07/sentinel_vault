@@ -1,0 +1,46 @@
+{"name":"registration"}
+{"name":"fonts","loaded":["Inter","JetBrains Mono","Space Grotesk"]}
+{"name":"credential form","nameOfType":"Secure Note"}
+{"name":"credential form","nameOfType":"Payment Card"}
+{"name":"credential form","nameOfType":"Identity"}
+{"name":"credential form","nameOfType":"SSH Key"}
+{"name":"credential form","nameOfType":"API Credential"}
+{"name":"credential form","nameOfType":"Login"}
+{"name":"credential create and inspector"}
+{"name":"credential edit and search"}
+{"name":"share link generated"}
+{"name":"recipient decrypted synthetic share"}
+{"name":"share revoked"}
+{"name":"credential create/edit/search/share/trash/restore"}
+{"name":"wallet create, switch, rename and delete"}
+{"name":"authenticated route","path":"/settings/security"}
+{"name":"authenticated route","path":"/enterprise"}
+{"name":"authenticated route","path":"/audit"}
+{"name":"authenticated route","path":"/profile"}
+{"name":"security tab","tab":"Passkeys & FIDO2"}
+{"name":"security tab","tab":"Two-Factor (TOTP)"}
+{"name":"security tab","tab":"Recovery codes"}
+{"name":"security tab","tab":"Active Sessions"}
+{"name":"organization create dialog"}
+{"name":"organization created"}
+{"name":"invite dialog rendered"}
+{"name":"organization creation, invite modal, OIDC and SAML forms"}
+{"name":"viewport","theme":"ember","width":320,"content":320}
+{"name":"viewport","theme":"ember","width":375,"content":375}
+{"name":"viewport","theme":"ember","width":390,"content":390}
+{"name":"viewport","theme":"ember","width":414,"content":414}
+{"name":"viewport","theme":"ember","width":768,"content":768}
+{"name":"viewport","theme":"ember","width":1024,"content":1024}
+{"name":"viewport","theme":"ember","width":1280,"content":1280}
+{"name":"viewport","theme":"ember","width":1440,"content":1440}
+{"name":"viewport","theme":"ember","width":1920,"content":1920}
+{"name":"viewport","theme":"chalk","width":320,"content":320}
+{"name":"viewport","theme":"chalk","width":375,"content":375}
+{"name":"viewport","theme":"chalk","width":390,"content":390}
+{"name":"viewport","theme":"chalk","width":414,"content":414}
+{"name":"viewport","theme":"chalk","width":768,"content":768}
+{"name":"viewport","theme":"chalk","width":1024,"content":1024}
+{"name":"viewport","theme":"chalk","width":1280,"content":1280}
+{"name":"viewport","theme":"chalk","width":1440,"content":1440}
+{"name":"viewport","theme":"chalk","width":1920,"content":1920}
+{"name":"logout and login unlock"}

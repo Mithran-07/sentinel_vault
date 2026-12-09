@@ -1,0 +1,199 @@
+{
+  "proposed_after_explicit_approval": [
+    {
+      "commit": "fix(security): preserve existing CP1E remediation baseline",
+      "file_paths": [
+        "client/src/app/audit/page.tsx",
+        "client/src/app/enterprise/login/page.tsx",
+        "client/src/app/login/page.tsx",
+        "client/src/app/sso-callback/page.tsx",
+        "client/src/lib/api.ts",
+        "server/jest.config.js",
+        "server/prisma/migrations/202611140001_cp1c_sso/migration.sql",
+        "server/prisma/migrations/202611150001_cp1e_identity_binding/migration.sql",
+        "server/prisma/schema.prisma",
+        "server/src/__tests__/cp1a/frontend.test.ts",
+        "server/src/__tests__/cp1a/helpers.ts",
+        "server/src/__tests__/cp1a/integrity.test.ts",
+        "server/src/__tests__/cp1a/isolation.test.ts",
+        "server/src/__tests__/cp1a/protocol.test.ts",
+        "server/src/__tests__/cp1a/sso.test.ts",
+        "server/src/__tests__/cp1a/tenancy.test.ts",
+        "server/src/__tests__/cp1b/frontend-harness.ts",
+        "server/src/__tests__/cp1b/frontend.test.ts",
+        "server/src/__tests__/cp1b/passkey.test.ts",
+        "server/src/__tests__/cp1b/transitions.test.ts",
+        "server/src/__tests__/cp1c/enrollment.test.ts",
+        "server/src/__tests__/cp1c/folders-audit.test.ts",
+        "server/src/__tests__/cp1c/frontend.test.ts",
+        "server/src/__tests__/cp1c/oidc-state.test.ts",
+        "server/src/__tests__/cp1c/oidc.test.ts",
+        "server/src/__tests__/cp1c/saml.test.ts",
+        "server/src/__tests__/isolated-db/batch-f-verification.test.ts",
+        "server/src/__tests__/isolated-db/org-owner-protection.test.ts",
+        "server/src/__tests__/unit/audit-chain.test.ts",
+        "server/src/__tests__/unit/csrf-protection.test.ts",
+        "server/src/lib/audit.ts",
+        "server/src/lib/auth-transition.ts",
+        "server/src/lib/jwt.ts",
+        "server/src/lib/oidc.ts",
+        "server/src/lib/saml.ts",
+        "server/src/lib/sso-context.ts",
+        "server/src/lib/test-prisma.ts",
+        "server/src/lib/vault-ownership.ts",
+        "server/src/middleware/errorHandler.ts",
+        "server/src/routes/auth.ts",
+        "server/src/routes/folders.ts",
+        "server/src/routes/mfa.ts",
+        "server/src/routes/passkeys.ts",
+        "server/src/routes/recovery.ts",
+        "server/src/routes/sso.ts",
+        "server/src/routes/vault.ts",
+        "server/test-support/advisories.py",
+        "server/test-support/oidc-fixture.cjs",
+        "server/test-support/prepare.py",
+        "server/test-support/relink-verified-identity.sql",
+        "server/test-support/run.py",
+        "server/test-support/setup.cjs"
+      ],
+      "source_tree": "4b49bcd05a6abbade8d08f32867bdcabdfe91448",
+      "incoming_test_only_addendum": "server/src/__tests__/cp1c/oidc-state.test.ts"
+    },
+    {
+      "commit": "feat(ui): implement Chalk and Vermilion V2 redesign",
+      "file_paths": [
+        "client/public/brand/sentinel-mark.svg",
+        "client/src/app/audit/page.tsx",
+        "client/src/app/enterprise/login/page.tsx",
+        "client/src/app/enterprise/page.tsx",
+        "client/src/app/globals.css",
+        "client/src/app/layout.tsx",
+        "client/src/app/login/page.tsx",
+        "client/src/app/page.tsx",
+        "client/src/app/profile/page.tsx",
+        "client/src/app/register/page.tsx",
+        "client/src/app/settings/security/page.tsx",
+        "client/src/app/share/[id]/page.tsx",
+        "client/src/app/trash/page.tsx",
+        "client/src/app/vault/page.tsx",
+        "client/src/components/ActiveSessions.tsx",
+        "client/src/components/AppShell.tsx",
+        "client/src/components/CommandPalette.tsx",
+        "client/src/components/CredentialFields.tsx",
+        "client/src/components/ItemModal.tsx",
+        "client/src/components/MfaSettings.tsx",
+        "client/src/components/OnboardingModal.tsx",
+        "client/src/components/PasskeySettings.tsx",
+        "client/src/components/RecoveryCodeSettings.tsx",
+        "client/src/components/ScreenHeading.tsx",
+        "client/src/components/ShareModal.tsx",
+        "client/src/components/VaultMotif.tsx",
+        "client/src/components/WalletSwitcher.tsx",
+        "client/src/components/ui/Button.tsx",
+        "client/src/components/ui/Modal.tsx",
+        "client/src/components/ui/Toast.tsx",
+        "client/tailwind.config.ts"
+      ],
+      "base": "4b49bcd05a6abbade8d08f32867bdcabdfe91448"
+    },
+    {
+      "commit": "docs: refresh Sentinel Vault branding and product showcase",
+      "file_paths": [
+        "README.md",
+        "docs/product/RELEASE_CANDIDATE.md",
+        "docs/product/authenticated-browser.jsonl",
+        "docs/product/browser-verification.jsonl",
+        "docs/product/browser-walkthrough.cjs",
+        "docs/product/design-implementation-map.md",
+        "docs/product/enterprise-browser.jsonl",
+        "docs/product/frontend-verification.md",
+        "docs/product/media/authenticated/audit-desktop-chalk.png",
+        "docs/product/media/authenticated/credential-mobile-chalk.png",
+        "docs/product/media/authenticated/enterprise-desktop-chalk.png",
+        "docs/product/media/authenticated/enterprise-sign-in-chalk.png",
+        "docs/product/media/authenticated/navigation-mobile-chalk.png",
+        "docs/product/media/authenticated/navigation-mobile-ember.png",
+        "docs/product/media/authenticated/profile-desktop-chalk.png",
+        "docs/product/media/authenticated/security-desktop-chalk.png",
+        "docs/product/media/authenticated/share-recipient-chalk.png",
+        "docs/product/media/authenticated/vault-desktop-chalk.png",
+        "docs/product/media/authenticated/vault-desktop-ember.png",
+        "docs/product/media/screenshots/landing-chalk.png",
+        "docs/product/media/screenshots/landing-ember.png",
+        "docs/product/media/screenshots/landing-mobile-chalk.png",
+        "docs/product/media/screenshots/landing-mobile-ember.png",
+        "docs/product/media/screenshots/login-chalk.png",
+        "docs/product/media/screenshots/login-ember.png",
+        "docs/product/media/screenshots/login-mobile-chalk.png",
+        "docs/product/media/screenshots/login-mobile-ember.png",
+        "docs/product/media/sentinel-vault-banner.svg",
+        "docs/product/release-manifest.md",
+        "docs/product/security-tabs-browser.jsonl",
+        "docs/product/signoff/credential-browser.jsonl",
+        "docs/product/signoff/credential-walkthrough.cjs",
+        "docs/product/signoff/enterprise-sign-in-chalk.png",
+        "docs/product/signoff/proposed-staging.json",
+        "docs/product/signoff/public-browser.jsonl",
+        "docs/product/signoff/readme-render.png",
+        "docs/product/signoff/tree-provenance.json",
+        "docs/product/signoff/vault-all-types-chalk.png"
+      ],
+      "notes": "Existing docs/audit and docs/remediation are preserved locally and listed for separate review before any historical evidence is included. Keep .log files, browser storage and temporary artifacts out of release staging."
+    }
+  ],
+  "mixed_file_hunks": {
+    "client/src/app/audit/page.tsx": {
+      "security_hunks": [
+        "@@ -151 +151 @@ export default function AuditPage() {",
+        "@@ -156,2 +156,2 @@ export default function AuditPage() {"
+      ],
+      "ui_hunks": [
+        "@@ -19,0 +20 @@ import {",
+        "@@ -123 +124,2 @@ export default function AuditPage() {"
+      ]
+    },
+    "client/src/app/enterprise/login/page.tsx": {
+      "security_hunks": [
+        "@@ -30 +30 @@ export default function EnterpriseLoginPage() {"
+      ],
+      "ui_hunks": [
+        "@@ -43,23 +43,11 @@ export default function EnterpriseLoginPage() {",
+        "@@ -67,10 +55,4 @@ export default function EnterpriseLoginPage() {",
+        "@@ -91,14 +73,2 @@ export default function EnterpriseLoginPage() {"
+      ]
+    },
+    "client/src/app/login/page.tsx": {
+      "security_hunks": [
+        "@@ -3,2 +3,3 @@",
+        "@@ -7 +8 @@ import { deriveMasterKey, deriveAuthHash, decryptVaultKey } from \"@/lib/crypto\";",
+        "@@ -14,0 +16,19 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL || \"http://localhost:4000/api\";",
+        "@@ -17 +37,2 @@ export default function LoginPage() {",
+        "@@ -24,0 +46,41 @@ export default function LoginPage() {",
+        "@@ -27,4 +89,8 @@ export default function LoginPage() {",
+        "@@ -32,4 +98,12 @@ export default function LoginPage() {",
+        "@@ -37,18 +111,6 @@ export default function LoginPage() {",
+        "@@ -56,6 +118,21 @@ export default function LoginPage() {",
+        "@@ -63 +140,27 @@ export default function LoginPage() {",
+        "@@ -65 +168 @@ export default function LoginPage() {",
+        "@@ -67,2 +170,3 @@ export default function LoginPage() {",
+        "@@ -117,2 +221,15 @@ export default function LoginPage() {",
+        "@@ -132 +249 @@ export default function LoginPage() {",
+        "@@ -198 +315 @@ export default function LoginPage() {"
+      ],
+      "ui_hunks": [
+        "@@ -10 +10 @@ import { useVault } from \"@/context/VaultContext\";",
+        "@@ -177,11 +177,5 @@ export default function LoginPage() {",
+        "@@ -189,18 +183,12 @@ export default function LoginPage() {",
+        "@@ -208,2 +196,12 @@ export default function LoginPage() {",
+        "@@ -283 +281 @@ export default function LoginPage() {",
+        "@@ -326,5 +323,0 @@ export default function LoginPage() {"
+      ]
+    }
+  },
+  "explicit_exclusions": [
+    ".github/workflows/ci.yml (incoming CI change needs separate review)",
+    "client/tsconfig.tsbuildinfo",
+    "ZERO_KNOWLEDGE_PROJECT_STATUS.md",
+    "all .env files, node_modules, .next, browser profiles, local databases, temp captures and logs"
+  ]
+}

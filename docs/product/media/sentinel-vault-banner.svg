@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="390" viewBox="0 0 1440 390" role="img" aria-labelledby="title subtitle">
+  <title id="title">Sentinel Vault</title>
+  <desc id="subtitle">Zero-knowledge credential security</desc>
+  <rect width="1440" height="390" rx="20" fill="#272923"/>
+  <rect x="876" y="41" width="510" height="308" rx="25" fill="none" stroke="#62675E"/>
+  <rect x="908" y="72" width="446" height="245" rx="21" fill="none" stroke="#D64220" stroke-width="4"/>
+  <rect x="940" y="103" width="382" height="183" rx="18" fill="none" stroke="#62675E"/>
+  <rect x="972" y="134" width="318" height="121" rx="15" fill="none" stroke="#62675E"/>
+  <text x="76" y="111" fill="#F28C76" font-family="monospace" font-size="20" letter-spacing="4">PRIVATE BY ARCHITECTURE</text>
+  <text x="69" y="224" fill="#F3F3EF" font-family="Space Grotesk, Arial, sans-serif" font-size="96" font-weight="700">Sentinel Vault</text>
+  <rect x="76" y="262" width="122" height="7" rx="2" fill="#D64220"/>
+  <text x="76" y="320" fill="#D8DAD3" font-family="Inter, Arial, sans-serif" font-size="30">Zero-knowledge credential security</text>
+</svg>
