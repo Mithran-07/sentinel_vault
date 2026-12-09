@@ -1,3 +1,5 @@
+import { AuthenticationRejected } from "../lib/auth-transition";
+import { AssociationError } from "../lib/vault-ownership";
 import { Request, Response, NextFunction } from "express";
 import { ZodError } from "zod";
 import { logger } from "../lib/logger";
@@ -27,6 +29,9 @@ export function errorHandler(
   if (res.headersSent) {
     return next(err);
   }
+
+  if (err instanceof AuthenticationRejected) return res.status(401).json({ error: "Authentication failed" });
+  if (err instanceof AssociationError) return res.status(err.status).json({ error: err.message });
 
   // 1. Zod Request Schema Validation Errors
   if (err instanceof ZodError) {

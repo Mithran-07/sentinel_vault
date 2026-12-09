@@ -1,3 +1,5 @@
+import { AssociationError } from "../lib/vault-ownership";
+import { lockActiveAccount } from "../lib/auth-transition";
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
@@ -27,10 +29,16 @@ router.post("/", async (req: AuthedRequest, res) => {
 });
 
 router.delete("/:id", async (req: AuthedRequest, res) => {
-  const existing = await prisma.folder.findFirst({ where: { id: req.params.id, userId: req.userId } });
-  if (!existing) return res.status(404).json({ error: "Not found" });
-  await prisma.folder.delete({ where: { id: existing.id } });
-  await recordAuditEvent(req.userId!, "FOLDER_DELETED", { folderId: existing.id });
+  await prisma.$transaction(async tx => {
+    const userId = req.userId!;
+    await lockActiveAccount(tx, userId);
+    const folder = await tx.$queryRaw<{id:string}[]>`SELECT id FROM "Folder" WHERE id = ${req.params.id} AND "userId" = ${userId} FOR UPDATE`;
+    if (!folder.length) throw new AssociationError(404);
+    const foreign = await tx.vaultItem.findFirst({ where: { folderId: req.params.id, userId: { not: userId } }, select: { id: true } });
+    if (foreign) throw new AssociationError(409);
+    await tx.folder.delete({ where: { id: req.params.id } });
+    await recordAuditEvent(userId, "FOLDER_DELETED", { folderId: req.params.id }, tx);
+  });
   res.status(204).send();
 });
 

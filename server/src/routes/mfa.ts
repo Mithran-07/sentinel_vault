@@ -1,8 +1,9 @@
+import { lockSsoContext } from "../lib/sso-context";
 import { Router, Response } from "express";
 import { z } from "zod";
 import rateLimit from "express-rate-limit";
 import { UAParser } from "ua-parser-js";
-import crypto from "crypto";
+import { AuthenticationRejected, lockEnrollmentSession, lockActiveAccount, issueSession } from "../lib/auth-transition";
 import { prisma } from "../lib/prisma";
 import { requireAuth, AuthedRequest } from "../middleware/auth";
 import {
@@ -14,8 +15,6 @@ import {
 import { ChallengeStoreUnavailableError } from "../lib/challenge-store";
 import {
   verifyAccessToken,
-  signAccessToken,
-  signRefreshToken,
 } from "../lib/jwt";
 import { recordAuditEvent } from "../lib/audit";
 
@@ -31,10 +30,6 @@ const totpRateLimiter = rateLimit({
 });
 
 import { setRefreshCookie } from "../lib/cookies";
-
-function hashToken(token: string): string {
-  return crypto.createHash("sha256").update(token).digest("hex");
-}
 
 function parseDevice(userAgentStr?: string) {
   if (!userAgentStr) return { browser: "Unknown", os: "Unknown" };
@@ -120,13 +115,17 @@ router.post("/totp/verify", requireAuth, totpRateLimiter, async (req: AuthedRequ
     return res.status(401).json({ error: "Invalid authentication code" });
   }
 
-  // Mark MFA method as verified/enabled
-  await prisma.mfaMethod.update({
-    where: { id: unverified.id },
-    data: { verifiedAt: new Date() },
+  const enrolled = await prisma.$transaction(async tx => {
+    await lockEnrollmentSession(tx, userId, req.sessionId);
+    const updated = await tx.mfaMethod.updateMany({
+      where: { id: unverified.id, userId, verifiedAt: null, secretEncrypted: unverified.secretEncrypted },
+      data: { verifiedAt: new Date() },
+    });
+    if (!updated.count) return false;
+    await recordAuditEvent(userId, "MFA_ENROLLED", { type: "TOTP" }, tx);
+    return true;
   });
-
-  await recordAuditEvent(userId, "MFA_ENROLLED", { type: "TOTP" });
+  if (!enrolled) return res.status(409).json({ error: "Enrollment changed; restart setup" });
 
   res.json({ success: true, message: "Multi-Factor Authentication enabled successfully" });
 });
@@ -161,7 +160,7 @@ router.post("/totp/authenticate", totpRateLimiter, async (req, res) => {
 
   // 2. User binding validation
   const user = await prisma.user.findUnique({ where: { id: payload.sub } });
-  if (!user || user.isSuspended) {
+  if (!user || user.isSuspended || user.deletedAt) {
     return res.status(401).json({ error: "User not found or suspended" });
   }
 
@@ -207,39 +206,19 @@ router.post("/totp/authenticate", totpRateLimiter, async (req, res) => {
     // TOTP verification succeeded! Issue full Session & tokens
     const userAgentStr = req.headers["user-agent"];
     const { browser, os } = parseDevice(userAgentStr);
-    const session = await prisma.session.create({
-      data: {
-        userId: user.id,
-        tokenFamily: crypto.randomUUID(),
-        lastTokenHash: "",
-        ipAddress: req.ip,
-        userAgent: userAgentStr,
-        browser,
-        os,
-        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-      },
+    const { accessToken, refreshToken } = await prisma.$transaction(async (tx) => {
+      const currentUser = await lockActiveAccount(tx, user.id);
+      if (payload?.sso) await lockSsoContext(tx, user.id, payload.sso);
+      if (!payload.exp || payload.exp * 1000 <= Date.now()) throw new AuthenticationRejected();
+      // The method must still be enrolled and unchanged at issuance time.
+      await tx.$queryRaw`SELECT id FROM "MfaMethod" WHERE id = ${mfa.id} FOR UPDATE`;
+      const currentMethod = await tx.mfaMethod.findUnique({ where: { id: mfa.id } });
+      if (!currentMethod?.verifiedAt || currentMethod.secretEncrypted !== mfa.secretEncrypted) throw new AuthenticationRejected();
+      const issued = await issueSession(tx, currentUser, { ipAddress: req.ip, userAgent: userAgentStr, browser, os });
+      await recordAuditEvent(user.id, "MFA_VERIFICATION_SUCCESS", { context: "login" }, tx);
+      await recordAuditEvent(user.id, "LOGIN_SUCCESS", { ip: req.ip, mfaUsed: true }, tx);
+      return issued;
     });
-
-    const accessToken = signAccessToken({ sub: user.id, sessionId: session.id, email: user.email, isSuperAdmin: user.isSuperAdmin });
-    const refreshToken = signRefreshToken(user.id, session.id, session.tokenFamily);
-
-    const tokenHash = hashToken(refreshToken);
-    await prisma.refreshToken.create({
-      data: {
-        sessionId: session.id,
-        userId: user.id,
-        tokenHash,
-        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-      },
-    });
-
-    await prisma.session.update({
-      where: { id: session.id },
-      data: { lastTokenHash: tokenHash },
-    });
-
-    await recordAuditEvent(user.id, "MFA_VERIFICATION_SUCCESS", { context: "login" });
-    await recordAuditEvent(user.id, "LOGIN_SUCCESS", { ip: req.ip, mfaUsed: true });
 
     setRefreshCookie(res, refreshToken);
     res.json({
@@ -256,7 +235,7 @@ router.post("/totp/authenticate", totpRateLimiter, async (req, res) => {
       },
     });
   } catch (err) {
-    return res.status(401).json({ error: "Invalid or expired MFA challenge token" });
+    return res.status(err instanceof AuthenticationRejected ? 401 : 503).json({ error: "Authentication failed; sign in again to retry" });
   }
 });
 

@@ -1,3 +1,4 @@
+import { lockSsoContext } from "../lib/sso-context";
 import { Router, Response } from "express";
 import { z } from "zod";
 import rateLimit from "express-rate-limit";
@@ -5,7 +6,7 @@ import { UAParser } from "ua-parser-js";
 import crypto from "crypto";
 import { prisma } from "../lib/prisma";
 import { requireAuth, AuthedRequest } from "../middleware/auth";
-import { verifyAccessToken, signAccessToken, signRefreshToken } from "../lib/jwt";
+import { verifyAccessToken } from "../lib/jwt";
 import { recordAuditEvent } from "../lib/audit";
 import { parseDeviceType, generateDeviceFingerprint, evaluateSuspiciousDevice } from "../lib/device";
 import {
@@ -14,6 +15,9 @@ import {
   verifyRecoveryCodeHash,
 } from "../lib/recovery";
 import { logger } from "../lib/logger";
+import { AuthenticationRejected, lockActiveAccount, lockEnrollmentSession, issueSession } from "../lib/auth-transition";
+import { consumeMfaChallengeJti } from "../lib/mfa";
+import { ChallengeStoreUnavailableError } from "../lib/challenge-store";
 
 const router = Router();
 
@@ -50,6 +54,7 @@ router.post("/generate", requireAuth, async (req: AuthedRequest, res: Response) 
   const hashedCodes = await Promise.all(plaintextCodes.map((code) => hashRecoveryCode(code)));
 
   await prisma.$transaction(async (tx) => {
+    await lockEnrollmentSession(tx, userId, req.sessionId);
     // Delete previous recovery codes for this user
     await tx.recoveryCode.deleteMany({ where: { userId } });
 
@@ -63,9 +68,8 @@ router.post("/generate", requireAuth, async (req: AuthedRequest, res: Response) 
         },
       });
     }
+    await recordAuditEvent(userId, "RECOVERY_CODES_GENERATED", { batchId, count: 10 }, tx);
   });
-
-  await recordAuditEvent(userId, "RECOVERY_CODES_GENERATED", { batchId, count: 10 });
 
   res.json({
     codes: plaintextCodes,
@@ -110,7 +114,7 @@ router.post("/verify", recoveryIpRateLimiter, async (req, res) => {
       return res.status(401).json({ error: "Invalid recovery code or challenge token" });
     }
 
-    if (tokenPayload.purpose !== "mfa_challenge" || !tokenPayload.sub) {
+    if (tokenPayload.purpose !== "mfa_challenge" || !tokenPayload.sub || !tokenPayload.jti || !Number.isFinite(tokenPayload.exp)) {
       return res.status(401).json({ error: "Invalid recovery code or challenge token" });
     }
 
@@ -123,13 +127,13 @@ router.post("/verify", recoveryIpRateLimiter, async (req, res) => {
 
     // 3. User & active recovery codes lookup
     const user = await prisma.user.findUnique({ where: { id: userId } });
-    if (!user) {
+    if (!user || user.isSuspended || user.deletedAt) {
       await incrementAccountThrottle(userId);
       return res.status(401).json({ error: "Invalid recovery code or challenge token" });
     }
 
     const activeCodes = await prisma.recoveryCode.findMany({
-      where: { userId, usedAt: null },
+      where: { userId, usedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }] },
     });
 
     if (activeCodes.length === 0) {
@@ -164,93 +168,40 @@ router.post("/verify", recoveryIpRateLimiter, async (req, res) => {
     const isSuspicious = await evaluateSuspiciousDevice(userId, browser, os, deviceFingerprint);
 
     const ipAddress = req.ip || req.socket.remoteAddress || "127.0.0.1";
-    const tokenFamily = crypto.randomBytes(16).toString("hex");
-    const expiresAt = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000); // 30 days
-
-    const session = await prisma.$transaction(async (tx) => {
-      // Atomically mark recovery code as used
-      await tx.recoveryCode.update({
-        where: { id: matchedCodeId! },
-        data: { usedAt: new Date() },
-      });
-
-      // Revoke all OTHER active sessions for this user
-      await tx.session.updateMany({
-        where: { userId, revokedAt: null },
-        data: { revokedAt: new Date() },
-      });
-
-      // Revoke all active refresh tokens for this user
-      await tx.refreshToken.updateMany({
-        where: { userId, revoked: false },
-        data: { revoked: true },
-      });
-
-      // Create new active Session
-      const newSession = await tx.session.create({
-        data: {
-          userId,
-          tokenFamily,
-          lastTokenHash: "initial_recovery",
-          userAgent: userAgentStr,
-          browser,
-          os,
-          deviceType,
-          deviceFingerprint,
-          isSuspicious,
-          ipAddress,
-          expiresAt,
-        },
-      });
-
-      return newSession;
-    });
-
-    await recordAuditEvent(userId, "DEVICE_SESSION_CREATED", {
-      sessionId: session.id,
-      browser,
-      os,
-      deviceType,
-      ip: ipAddress,
-      isSuspicious,
-      authMethod: "recovery_code",
-    });
-
-    if (isSuspicious) {
-      await recordAuditEvent(userId, "SUSPICIOUS_DEVICE_DETECTED", {
-        sessionId: session.id,
-        browser,
-        os,
-        deviceType,
-        ip: ipAddress,
-        reason: "new_unrecognized_device",
-      });
+    // Shared with TOTP/passkey MFA: a challenge authorizes only one attempt.
+    // On SQL rollback this stays burned; the unused code can be retried with a fresh challenge.
+    const ttl = Math.max(1, tokenPayload.exp - Math.floor(Date.now() / 1000)) + 60;
+    if (!await consumeMfaChallengeJti(tokenPayload.jti, ttl)) {
+      return res.status(401).json({ error: "Invalid recovery code or challenge token" });
     }
-
-    // Issue tokens
-    const accessToken = signAccessToken({ sub: user.id, sessionId: session.id, email: user.email, isSuperAdmin: user.isSuperAdmin });
-    const refreshTokenRaw = signRefreshToken(user.id, session.id, tokenFamily);
-    const refreshTokenHash = crypto.createHash("sha256").update(refreshTokenRaw).digest("hex");
-
-    await prisma.refreshToken.create({
-      data: {
-        sessionId: session.id,
-        userId: user.id,
-        tokenHash: refreshTokenHash,
-        expiresAt,
-      },
+    const { accessToken, refreshToken } = await prisma.$transaction(async (tx) => {
+      const currentUser = await lockActiveAccount(tx, userId);
+      if (tokenPayload?.sso) await lockSsoContext(tx, userId, tokenPayload.sso);
+      const now = new Date();
+      // Verification can be expensive; check expiration again at the transition.
+      if (tokenPayload.exp * 1000 <= now.getTime()) throw new AuthenticationRejected();
+      const consumed = await tx.recoveryCode.updateMany({
+        where: { id: matchedCodeId!, userId, usedAt: null,
+          OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] },
+        data: { usedAt: now },
+      });
+      if (consumed.count !== 1) throw new AuthenticationRejected();
+      await tx.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: now } });
+      await tx.refreshToken.updateMany({ where: { userId, revoked: false }, data: { revoked: true } });
+      const issued = await issueSession(tx, currentUser, {
+        userAgent: userAgentStr, browser, os, deviceType, deviceFingerprint, isSuspicious, ipAddress,
+      });
+      const metadata = { sessionId: issued.session.id, browser, os, deviceType, ip: ipAddress, isSuspicious };
+      await recordAuditEvent(userId, "DEVICE_SESSION_CREATED", { ...metadata, authMethod: "recovery_code" }, tx);
+      if (isSuspicious) await recordAuditEvent(userId, "SUSPICIOUS_DEVICE_DETECTED", { ...metadata, reason: "new_unrecognized_device" }, tx);
+      const remainingCodes = await tx.recoveryCode.count({ where: { userId, usedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: now } }] } });
+      await recordAuditEvent(userId, "RECOVERY_CODE_USED", { remainingCodes }, tx);
+      return issued;
     });
 
-    await prisma.session.update({
-      where: { id: session.id },
-      data: { lastTokenHash: refreshTokenHash },
-    });
-
-    setRefreshCookie(res, refreshTokenRaw);
-    await clearAccountThrottle(userId);
-
-    const remainingCount = activeCodes.length - 1;
-    await recordAuditEvent(userId, "RECOVERY_CODE_USED", { remainingCodes: remainingCount });
+    // A throttle-store outage after commit must not hide successfully issued credentials.
+    await clearAccountThrottle(userId).catch(() => logger.warn("Recovery throttle reset unavailable"));
+    setRefreshCookie(res, refreshToken);
 
     res.json({
       accessToken,
@@ -270,8 +221,11 @@ router.post("/verify", recoveryIpRateLimiter, async (req, res) => {
       },
     });
   } catch (err) {
-    logger.error("Recovery verification error:", err);
-    throw err;
+    if (err instanceof AuthenticationRejected) {
+      return res.status(401).json({ error: "Invalid recovery code or challenge token" });
+    }
+    logger.warn(err instanceof ChallengeStoreUnavailableError ? "Recovery challenge store unavailable" : "Recovery transaction failed");
+    return res.status(503).json({ error: "Authentication temporarily unavailable; sign in again to retry" });
   }
 });
 

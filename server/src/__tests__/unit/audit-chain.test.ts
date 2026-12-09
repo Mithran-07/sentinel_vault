@@ -87,7 +87,8 @@ describe("Batch D: Audit-Chain & Sanitization Unit Tests", () => {
         {
           id: "event-0",
           prevHash: GENESIS_HASH,
-          hash: crypto.createHash("sha256").update("event-0-payload").digest("hex"),
+          userId: "u", eventType: "E", metadata: {}, ts: 1,
+          hash: computeAuditEventHash({ userId: "u", eventType: "E", prevHash: GENESIS_HASH, ts: 1 }),
         },
       ];
 
@@ -126,10 +127,10 @@ describe("Batch D: Audit-Chain & Sanitization Unit Tests", () => {
       });
 
       const chain: AuditChainVerificationItem[] = [
-        { id: "e0", prevHash: GENESIS_HASH, hash: e0Hash },
-        { id: "e1", prevHash: e0Hash, hash: e1Hash },
-        { id: "e2", prevHash: e1Hash, hash: e2Hash },
-        { id: "e3", prevHash: e2Hash, hash: e3Hash },
+        { id: "e0", prevHash: GENESIS_HASH, hash: e0Hash, userId, eventType: "USER_REGISTERED", metadata: {}, ts: tsBase + 0 },
+        { id: "e1", prevHash: e0Hash, hash: e1Hash, userId, eventType: "VAULT_KEY_CREATED", metadata: {}, ts: tsBase + 1000 },
+        { id: "e2", prevHash: e1Hash, hash: e2Hash, userId, eventType: "VAULT_ITEM_ADDED", metadata: {}, ts: tsBase + 2000 },
+        { id: "e3", prevHash: e2Hash, hash: e3Hash, userId, eventType: "USER_LOGGED_IN", metadata: {}, ts: tsBase + 3000 },
       ];
 
       const result = verifyAuditChainEntries(chain);
@@ -244,12 +245,12 @@ describe("Batch D: Audit-Chain & Sanitization Unit Tests", () => {
   describe("4. Database Boundary Mocking (verifyAuditChain)", () => {
     it("queries audit records in ascending sequence order and returns valid for unbroken chain", async () => {
       const userId = "test-user-boundary";
-      const h0 = "a".repeat(64);
-      const h1 = "b".repeat(64);
+      const h0 = computeAuditEventHash({ userId, eventType: "LOGIN", prevHash: GENESIS_HASH, ts: 1 });
+      const h1 = computeAuditEventHash({ userId, eventType: "LOGOUT", prevHash: h0, ts: 2 });
 
       const findManySpy = jest.spyOn(prisma.auditEvent, "findMany").mockResolvedValue([
-        { id: "evt-1", sequence: 1, userId, eventType: "LOGIN", metadata: null, prevHash: GENESIS_HASH, hash: h0, createdAt: new Date() },
-        { id: "evt-2", sequence: 2, userId, eventType: "LOGOUT", metadata: null, prevHash: h0, hash: h1, createdAt: new Date() },
+        { id: "evt-1", sequence: 1, userId, eventType: "LOGIN", metadata: {}, prevHash: GENESIS_HASH, hash: h0, createdAt: new Date(1) },
+        { id: "evt-2", sequence: 2, userId, eventType: "LOGOUT", metadata: {}, prevHash: h0, hash: h1, createdAt: new Date(2) },
       ] as any);
 
       const result = await verifyAuditChain(userId);

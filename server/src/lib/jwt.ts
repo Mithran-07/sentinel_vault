@@ -21,6 +21,7 @@ export interface AccessTokenPayload {
   sessionId?: string;
   email?: string;
   purpose?: string;
+  sso?: import("./sso-context").SsoContext;
   jti?: string;
   isSuperAdmin?: boolean;
 }
@@ -40,11 +41,12 @@ export function signAccessToken(payload: AccessTokenPayload): string {
   );
 }
 
-export function signMfaChallengeToken(userId: string): string {
+export function signMfaChallengeToken(userId: string, sso?: AccessTokenPayload["sso"]): string {
   return jwt.sign(
     {
       sub: userId,
       purpose: "mfa_challenge",
+      sso,
       jti: crypto.randomUUID(),
     },
     ACCESS_SECRET,

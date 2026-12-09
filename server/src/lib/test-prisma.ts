@@ -1,13 +1,7 @@
-import fs from "fs";
-import path from "path";
-import dotenv from "dotenv";
 import { PrismaClient } from "@prisma/client";
 
-// Read baseline .env to compare against development DATABASE_URL
-const envPath = path.resolve(__dirname, "../../.env");
-const parsedEnv = fs.existsSync(envPath) ? dotenv.parse(fs.readFileSync(envPath)) : {};
-const devUrlStr = parsedEnv.DATABASE_URL || process.env.DEV_DATABASE_URL || "";
-
+// Test-only helper: never read or derive a target from a developer .env.
+const devUrlStr = process.env.DEV_DATABASE_URL || "";
 
 /**
  * Strict preflight guard that verifies the test database is an isolated local test instance.
@@ -67,20 +61,8 @@ export function assertIsolatedTestDatabase(testUrlStr?: string): URL {
   return testUrl;
 }
 
-// Derive default TEST_DATABASE_URL from devUrl if not explicitly set in process.env
-function getEffectiveTestUrl(): string {
-  if (process.env.TEST_DATABASE_URL) {
-    return process.env.TEST_DATABASE_URL;
-  }
-  if (devUrlStr) {
-    const u = new URL(devUrlStr);
-    u.pathname = "/vault_test_isolated";
-    return u.toString();
-  }
-  throw new Error("PREFLIGHT_GUARD_FAILED: Neither TEST_DATABASE_URL nor DATABASE_URL is configured.");
-}
-
-const verifiedUrl = assertIsolatedTestDatabase(getEffectiveTestUrl());
+// An explicit target is mandatory; the CP1A runner also verifies cluster ownership.
+const verifiedUrl = assertIsolatedTestDatabase(process.env.TEST_DATABASE_URL);
 
 export const testPrisma = new PrismaClient({
   datasources: {

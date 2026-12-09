@@ -4,12 +4,14 @@ import crypto from "crypto";
 import { z } from "zod";
 import { UAParser } from "ua-parser-js";
 import { prisma } from "../lib/prisma";
-import { signAccessToken, signRefreshToken, verifyRefreshToken, signMfaChallengeToken } from "../lib/jwt";
+import { signAccessToken, signRefreshToken, verifyRefreshToken } from "../lib/jwt";
 import { recordAuditEvent } from "../lib/audit";
 import { parseDeviceType, generateDeviceFingerprint, evaluateSuspiciousDevice } from "../lib/device";
 import rateLimit from "express-rate-limit";
 import { requireAuth, AuthedRequest } from "../middleware/auth";
 import { logger } from "../lib/logger";
+import { acquireUserAdvisoryLock } from "../lib/advisory-lock";
+import { AuthenticationRejected, lockActiveAccount, currentFactorChallenge, issueSession } from "../lib/auth-transition";
 
 const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
@@ -194,92 +196,45 @@ router.post("/login", authLimiter, async (req, res) => {
     return res.status(401).json({ error: "User is suspended or deactivated. Please contact support." });
   }
 
-  // Reset lockout tracking on successful auth
-  await prisma.user.update({
-    where: { id: user.id },
-    data: { failedLoginAttempts: 0, lockoutUntil: null, lastLoginAt: new Date(), lastLoginIp: req.ip },
-  });
-
-  await recordAuditEvent(user.id, "LOGIN_SUCCESS", { ip: req.ip });
-
-  // Check if MFA (TOTP or Passkey) is enabled for this account
-  const mfa = await prisma.mfaMethod.findFirst({
-    where: { userId: user.id, verifiedAt: { not: null } },
-  });
-  const passkeyCount = await prisma.passkey.count({
-    where: { userId: user.id },
-  });
-
-  if (mfa || passkeyCount > 0) {
-    const mfaToken = signMfaChallengeToken(user.id);
-    await recordAuditEvent(user.id, "MFA_CHALLENGE_CREATED", { type: mfa ? "TOTP" : "WEBAUTHN" });
-    return res.json({
-      mfaRequired: true,
-      mfaToken,
-    });
-  }
-
-  // Create new Session (MFA not enabled)
   const userAgentStr = req.headers["user-agent"];
   const { browser, os } = parseDevice(userAgentStr);
   const deviceType = parseDeviceType(userAgentStr);
   const deviceFingerprint = generateDeviceFingerprint(user.id, userAgentStr);
   const isSuspicious = await evaluateSuspiciousDevice(user.id, browser, os, deviceFingerprint);
 
-  const session = await prisma.session.create({
-    data: {
-      userId: user.id,
-      tokenFamily: crypto.randomUUID(),
-      lastTokenHash: "",
-      ipAddress: req.ip,
-      userAgent: userAgentStr,
-      browser,
-      os,
-      deviceType,
-      deviceFingerprint,
-      isSuspicious,
-      expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-    },
-  });
+  let issued;
+  try {
+    issued = await prisma.$transaction(async (tx) => {
+      const currentUser = await lockActiveAccount(tx, user.id);
+      if (currentUser.authHash !== user.authHash || (currentUser.lockoutUntil && currentUser.lockoutUntil > new Date())) {
+        throw new AuthenticationRejected();
+      }
+      // Reset lockout tracking on successful auth
+      await tx.user.update({
+        where: { id: user.id },
+        data: { failedLoginAttempts: 0, lockoutUntil: null, lastLoginAt: new Date(), lastLoginIp: req.ip },
+      });
 
-  const accessToken = signAccessToken({ sub: user.id, sessionId: session.id, email: user.email, isSuperAdmin: user.isSuperAdmin });
-  const refreshToken = signRefreshToken(user.id, session.id, session.tokenFamily);
+      await recordAuditEvent(user.id, "LOGIN_SUCCESS", { ip: req.ip }, tx);
 
-  const tokenHash = hashToken(refreshToken);
-  await prisma.refreshToken.create({
-    data: {
-      sessionId: session.id,
-      userId: user.id,
-      tokenHash,
-      expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-    },
-  });
+      const challenge = await currentFactorChallenge(tx, user.id);
+      if (challenge) return challenge;
 
-  await prisma.session.update({
-    where: { id: session.id },
-    data: { lastTokenHash: tokenHash },
-  });
-
-  await recordAuditEvent(user.id, "SESSION_CREATED", { sessionId: session.id, ip: req.ip });
-  await recordAuditEvent(user.id, "DEVICE_SESSION_CREATED", {
-    sessionId: session.id,
-    browser,
-    os,
-    deviceType,
-    ip: req.ip,
-    isSuspicious,
-  });
-
-  if (isSuspicious) {
-    await recordAuditEvent(user.id, "SUSPICIOUS_DEVICE_DETECTED", {
-      sessionId: session.id,
-      browser,
-      os,
-      deviceType,
-      ip: req.ip,
-      reason: "new_unrecognized_device",
+      const issued = await issueSession(tx, currentUser, {
+        ipAddress: req.ip, userAgent: userAgentStr, browser, os, deviceType, deviceFingerprint, isSuspicious,
+      });
+      const metadata = { sessionId: issued.session.id, browser, os, deviceType, ip: req.ip, isSuspicious };
+      await recordAuditEvent(user.id, "SESSION_CREATED", { sessionId: issued.session.id, ip: req.ip }, tx);
+      await recordAuditEvent(user.id, "DEVICE_SESSION_CREATED", metadata, tx);
+      if (isSuspicious) await recordAuditEvent(user.id, "SUSPICIOUS_DEVICE_DETECTED", { ...metadata, reason: "new_unrecognized_device" }, tx);
+      return issued;
     });
+  } catch (err) {
+    logger.warn("Login session transaction failed");
+    return res.status(err instanceof AuthenticationRejected ? 401 : 503).json({ error: "Authentication failed; sign in again to retry" });
   }
+  if ("mfaRequired" in issued) return res.json(issued);
+  const { accessToken, refreshToken } = issued;
 
   setRefreshCookie(res, refreshToken);
   res.json({
@@ -317,86 +272,73 @@ router.post("/refresh", async (req, res) => {
     }
   }
 
+  let payload;
   try {
-    const payload = verifyRefreshToken(rawToken);
+    payload = verifyRefreshToken(rawToken);
+    if (!payload.sub || !payload.sessionId || !payload.family || !payload.jti) throw new Error();
+  } catch {
+    clearRefreshCookie(res);
+    return res.status(401).json({ error: "Invalid refresh token" });
+  }
+
+  try {
     const incomingHash = hashToken(rawToken);
-
-    // Look up the refresh token record
-    const storedToken = await prisma.refreshToken.findUnique({
-      where: { tokenHash: incomingHash },
-      include: { session: true },
+    // This observation distinguishes an overlapping loser from a later replay.
+    // It is NOT the authorization/consumption decision: those occur under locks.
+    const observed = await prisma.refreshToken.findUnique({ where: { tokenHash: incomingHash } });
+    if (!observed || observed.userId !== payload.sub || observed.sessionId !== payload.sessionId) {
+      throw new AuthenticationRejected();
+    }
+    const result = await prisma.$transaction(async (tx) => {
+      const user = await lockActiveAccount(tx, payload.sub);
+      try { verifyRefreshToken(rawToken); } catch { throw new AuthenticationRejected(); }
+      await tx.$queryRaw`SELECT id FROM "Session" WHERE id = ${payload.sessionId} FOR UPDATE`;
+      const session = await tx.session.findUnique({ where: { id: payload.sessionId } });
+      const now = new Date();
+      if (!session || session.userId !== user.id || session.tokenFamily !== payload.family ||
+          session.revokedAt || session.expiresAt <= now ||
+          now.getTime() - session.lastActiveAt.getTime() > 30 * 60 * 1000) {
+        throw new AuthenticationRejected();
+      }
+      if (observed.usedAt || observed.revoked) {
+        await tx.session.update({ where: { id: session.id }, data: { revokedAt: now } });
+        await tx.refreshToken.updateMany({ where: { sessionId: session.id }, data: { revoked: true } });
+        await recordAuditEvent(user.id, "REFRESH_TOKEN_REUSE_DETECTED", { sessionId: session.id }, tx);
+        return { kind: "replay" as const };
+      }
+      // PostgreSQL rechecks this predicate after a concurrent writer commits.
+      const consumed = await tx.refreshToken.updateMany({
+        where: { id: observed.id, tokenHash: incomingHash, userId: user.id, sessionId: session.id,
+          usedAt: null, revoked: false, expiresAt: { gt: now } },
+        data: { usedAt: now },
+      });
+      if (consumed.count !== 1) return { kind: "conflict" as const };
+      const refreshToken = signRefreshToken(user.id, session.id, session.tokenFamily);
+      const newHash = hashToken(refreshToken);
+      await tx.refreshToken.create({ data: {
+        sessionId: session.id, userId: user.id, tokenHash: newHash,
+        expiresAt: new Date(Math.min(session.expiresAt.getTime(), now.getTime() + 30 * 24 * 60 * 60 * 1000)),
+      } });
+      await tx.session.update({ where: { id: session.id }, data: { lastTokenHash: newHash, lastActiveAt: now } });
+      const accessToken = signAccessToken({ sub: user.id, sessionId: session.id, email: user.email, isSuperAdmin: user.isSuperAdmin });
+      await recordAuditEvent(user.id, "REFRESH_TOKEN_ROTATED", { sessionId: session.id }, tx);
+      return { kind: "success" as const, refreshToken, accessToken };
     });
-
-    if (!storedToken) {
+    if (result.kind !== "success") {
+      // Do not overwrite a concurrent winner's Set-Cookie with a clearing cookie.
+      if (result.kind === "replay") clearRefreshCookie(res);
+      return res.status(401).json({ error: "Invalid or already used refresh token" });
+    }
+    setRefreshCookie(res, result.refreshToken);
+    return res.json({ accessToken: result.accessToken });
+  } catch (err) {
+    if (err instanceof AuthenticationRejected) {
       clearRefreshCookie(res);
       return res.status(401).json({ error: "Invalid refresh token" });
     }
-
-    // 🚨 REUSE DETECTION: If this token was ALREADY used, revoke the entire session/family!
-    if (storedToken.usedAt !== null || storedToken.revoked || storedToken.session?.revokedAt !== null) {
-      if (storedToken.sessionId) {
-        // Revoke the entire session and all associated refresh tokens
-        await prisma.session.update({
-          where: { id: storedToken.sessionId },
-          data: { revokedAt: new Date() },
-        });
-        await prisma.refreshToken.updateMany({
-          where: { sessionId: storedToken.sessionId },
-          data: { revoked: true },
-        });
-      }
-
-      await recordAuditEvent(payload.sub, "REFRESH_TOKEN_REUSE_DETECTED", {
-        sessionId: storedToken.sessionId,
-        tokenHash: incomingHash,
-      });
-
-      clearRefreshCookie(res);
-      return res.status(401).json({ error: "Security alert: refresh token reuse detected. Session revoked." });
-    }
-
-    // Check expiration
-    if (storedToken.expiresAt < new Date()) {
-      clearRefreshCookie(res);
-      return res.status(401).json({ error: "Refresh token expired" });
-    }
-
-    // Single-use: Mark current token as used
-    await prisma.refreshToken.update({
-      where: { id: storedToken.id },
-      data: { usedAt: new Date() },
-    });
-
-    const user = await prisma.user.findUniqueOrThrow({ where: { id: payload.sub } });
-
-    // Issue NEW refresh token in the SAME token family
-    const newRefreshToken = signRefreshToken(user.id, payload.sessionId, payload.family);
-    const newHash = hashToken(newRefreshToken);
-
-    await prisma.refreshToken.create({
-      data: {
-        sessionId: payload.sessionId,
-        userId: user.id,
-        tokenHash: newHash,
-        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-      },
-    });
-
-    await prisma.session.update({
-      where: { id: payload.sessionId },
-      data: { lastTokenHash: newHash, lastActiveAt: new Date() },
-    });
-
-    const newAccessToken = signAccessToken({ sub: user.id, sessionId: payload.sessionId, email: user.email, isSuperAdmin: user.isSuperAdmin });
-
-    await recordAuditEvent(user.id, "REFRESH_TOKEN_ROTATED", { sessionId: payload.sessionId });
-
-    setRefreshCookie(res, newRefreshToken);
-    res.json({ accessToken: newAccessToken });
-  } catch (err) {
-    logger.warn("Refresh error:", err);
-    clearRefreshCookie(res);
-    return res.status(401).json({ error: "Invalid refresh token" });
+    // ORM errors can contain credential parameters: never log the raw error.
+    logger.warn("Refresh transaction failed");
+    return res.status(503).json({ error: "Authentication temporarily unavailable" });
   }
 });
 
@@ -411,15 +353,21 @@ router.post("/logout", async (req, res) => {
       const incomingHash = hashToken(rawToken);
       const stored = await prisma.refreshToken.findUnique({ where: { tokenHash: incomingHash } });
       if (stored) {
-        await prisma.refreshToken.update({ where: { id: stored.id }, data: { revoked: true } });
-        if (stored.sessionId) {
-          await prisma.session.update({ where: { id: stored.sessionId }, data: { revokedAt: new Date() } });
-          await recordAuditEvent(stored.userId, "SESSION_REVOKED", { sessionId: stored.sessionId });
-        }
-        await recordAuditEvent(stored.userId, "LOGOUT", { sessionId: stored.sessionId });
+        await prisma.$transaction(async (tx) => {
+          // Revocation is allowed even for disabled accounts.
+          await acquireUserAdvisoryLock(tx, stored.userId);
+          if (stored.sessionId) {
+            await tx.session.update({ where: { id: stored.sessionId }, data: { revokedAt: new Date() } });
+            await tx.refreshToken.updateMany({ where: { sessionId: stored.sessionId }, data: { revoked: true } });
+            await recordAuditEvent(stored.userId, "SESSION_REVOKED", { sessionId: stored.sessionId }, tx);
+          } else {
+            await tx.refreshToken.update({ where: { id: stored.id }, data: { revoked: true } });
+          }
+          await recordAuditEvent(stored.userId, "LOGOUT", { sessionId: stored.sessionId }, tx);
+        });
       }
     } catch {
-      // Ignore token verification errors during logout
+      return res.status(503).json({ error: "Logout temporarily unavailable" });
     }
   }
 
@@ -431,17 +379,12 @@ router.post("/logout", async (req, res) => {
 router.post("/logout-all", requireAuth, async (req: AuthedRequest, res) => {
   const userId = req.userId!;
 
-  await prisma.session.updateMany({
-    where: { userId, revokedAt: null },
-    data: { revokedAt: new Date() },
+  await prisma.$transaction(async (tx) => {
+    await acquireUserAdvisoryLock(tx, userId);
+    await tx.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: new Date() } });
+    await tx.refreshToken.updateMany({ where: { userId, revoked: false }, data: { revoked: true } });
+    await recordAuditEvent(userId, "SESSION_REVOKED_ALL", { ip: req.ip }, tx);
   });
-
-  await prisma.refreshToken.updateMany({
-    where: { userId, revoked: false },
-    data: { revoked: true },
-  });
-
-  await recordAuditEvent(userId, "SESSION_REVOKED_ALL", { ip: req.ip });
 
   clearRefreshCookie(res);
   res.status(204).send();

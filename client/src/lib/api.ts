@@ -32,7 +32,10 @@ async function request(path: string, options: RequestInit = {}, retry = true): P
     },
   });
 
-  if (res.status === 401 && retry) {
+  // One-time authentication transitions must never be retried through ambient
+  // refresh cookies. A rejected challenge requires explicit user action.
+  const authenticationPath = /^\/auth\/(sso\/complete|login|logout|recovery\/verify|mfa\/totp\/authenticate|passkeys\/authenticate\/(begin|complete))$/.test(path);
+  if (res.status === 401 && retry && !authenticationPath) {
     const refreshed = await tryRefresh();
     if (refreshed) return request(path, options, false);
   }

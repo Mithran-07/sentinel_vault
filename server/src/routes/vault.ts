@@ -1,3 +1,5 @@
+import { AssociationError, lockParents } from "../lib/vault-ownership";
+import { lockActiveAccount } from "../lib/auth-transition";
 import { Router } from "express";
 import { z } from "zod";
 import { prisma } from "../lib/prisma";
@@ -66,22 +68,16 @@ router.post("/items", async (req: AuthedRequest, res) => {
   const parsed = itemSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid input", details: parsed.error.flatten() });
 
-  let targetWalletId = parsed.data.walletId;
-  if (targetWalletId) {
-    const wallet = await prisma.wallet.findFirst({ where: { id: targetWalletId, userId: req.userId } });
-    if (!wallet) return res.status(403).json({ error: "Access denied to target wallet" });
-  } else {
-    const defaultWallet = await prisma.wallet.findFirst({
-      where: { userId: req.userId, isDefault: true }
-    });
-    if (!defaultWallet) return res.status(500).json({ error: "No default wallet found" });
-    targetWalletId = defaultWallet.id;
-  }
-
-  const item = await prisma.vaultItem.create({
-    data: { ...parsed.data, userId: req.userId!, walletId: targetWalletId },
+  const item = await prisma.$transaction(async tx => {
+    const userId = req.userId!;
+    await lockActiveAccount(tx, userId);
+    const walletId = parsed.data.walletId ?? (await tx.wallet.findFirst({ where: { userId, isDefault: true } }))?.id;
+    if (!walletId) throw new AssociationError(404);
+    await lockParents(tx, userId, walletId, parsed.data.folderId);
+    const item = await tx.vaultItem.create({ data: { ...parsed.data, userId, walletId } });
+    await recordAuditEvent(userId, "VAULT_ITEM_CREATED", { itemId: item.id, type: item.type, walletId }, tx);
+    return item;
   });
-  await recordAuditEvent(req.userId!, "VAULT_ITEM_CREATED", { itemId: item.id, type: item.type, walletId: targetWalletId });
   res.status(201).json(item);
 });
 
@@ -90,60 +86,68 @@ router.put("/items/:id", async (req: AuthedRequest, res) => {
   const parsed = itemSchema.partial().safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid input" });
 
-  const existing = await prisma.vaultItem.findFirst({
-    where: { id: req.params.id, userId: req.userId, deletedAt: null },
-  });
-  if (!existing) return res.status(404).json({ error: "Not found" });
+  const item = await prisma.$transaction(async tx => {
+    const userId = req.userId!;
+    await lockActiveAccount(tx, userId);
+    await tx.$queryRaw`SELECT id FROM "VaultItem" WHERE id = ${req.params.id} AND "userId" = ${userId} FOR UPDATE`;
+    const existing = await tx.vaultItem.findFirst({
+      where: { id: req.params.id, userId: userId, deletedAt: null },
+    });
+    if (!existing) throw new AssociationError(404);
+    await lockParents(tx, userId, parsed.data.walletId ?? existing.walletId, parsed.data.folderId === undefined ? existing.folderId : parsed.data.folderId, parsed.data.folderId === undefined);
 
-  if (parsed.data.walletId && parsed.data.walletId !== existing.walletId) {
-    const targetWallet = await prisma.wallet.findFirst({ where: { id: parsed.data.walletId, userId: req.userId } });
-    if (!targetWallet) return res.status(403).json({ error: "Access denied to target wallet" });
-  }
+    // Snapshot the current version before overwriting.
+    await tx.vaultItemVersion.create({
+      data: {
+        itemId: existing.id,
+        ciphertext: existing.ciphertext,
+        iv: existing.iv,
+      },
+    });
 
-  // Snapshot the current version before overwriting.
-  await prisma.vaultItemVersion.create({
-    data: {
-      itemId: existing.id,
-      ciphertext: existing.ciphertext,
-      iv: existing.iv,
-    },
+    const item = await tx.vaultItem.update({
+      where: { id: existing.id },
+      data: parsed.data,
+    });
+    await recordAuditEvent(userId!, "VAULT_ITEM_UPDATED", { itemId: item.id, walletId: item.walletId }, tx);
+    return item;
   });
-
-  const item = await prisma.vaultItem.update({
-    where: { id: existing.id },
-    data: parsed.data,
-  });
-  await recordAuditEvent(req.userId!, "VAULT_ITEM_UPDATED", { itemId: item.id, walletId: item.walletId });
   res.json(item);
 });
 
 // ── Soft delete (move to trash) ─────────────────────────────────────────────
 router.delete("/items/:id", async (req: AuthedRequest, res) => {
-  const existing = await prisma.vaultItem.findFirst({
-    where: { id: req.params.id, userId: req.userId, deletedAt: null },
+  await prisma.$transaction(async tx => {
+    const userId = req.userId!;
+    await lockActiveAccount(tx, userId);
+    const trashed = await tx.vaultItem.updateMany({
+      where: { id: req.params.id, userId, deletedAt: null }, data: { deletedAt: new Date() },
+    });
+    if (!trashed.count) throw new AssociationError(404);
+    await recordAuditEvent(userId, "VAULT_ITEM_TRASHED", { itemId: req.params.id }, tx);
   });
-  if (!existing) return res.status(404).json({ error: "Not found" });
-
-  await prisma.vaultItem.update({
-    where: { id: existing.id },
-    data: { deletedAt: new Date() },
-  });
-  await recordAuditEvent(req.userId!, "VAULT_ITEM_TRASHED", { itemId: existing.id });
   res.status(204).send();
 });
 
 // ── Restore from trash ──────────────────────────────────────────────────────
 router.post("/items/:id/restore", async (req: AuthedRequest, res) => {
-  const existing = await prisma.vaultItem.findFirst({
-    where: { id: req.params.id, userId: req.userId, deletedAt: { not: null } },
-  });
-  if (!existing) return res.status(404).json({ error: "Not found in trash" });
+  const item = await prisma.$transaction(async tx => {
+    const userId = req.userId!;
+    await lockActiveAccount(tx, userId);
+    await tx.$queryRaw`SELECT id FROM "VaultItem" WHERE id = ${req.params.id} AND "userId" = ${userId} FOR UPDATE`;
+    const existing = await tx.vaultItem.findFirst({
+      where: { id: req.params.id, userId: userId, deletedAt: { not: null } },
+    });
+    if (!existing) throw new AssociationError(404);
+    await lockParents(tx, userId, existing.walletId, existing.folderId, true);
 
-  const item = await prisma.vaultItem.update({
-    where: { id: existing.id },
-    data: { deletedAt: null },
+    const item = await tx.vaultItem.update({
+      where: { id: existing.id },
+      data: { deletedAt: null },
+    });
+    await recordAuditEvent(userId!, "VAULT_ITEM_RESTORED", { itemId: item.id }, tx);
+    return item;
   });
-  await recordAuditEvent(req.userId!, "VAULT_ITEM_RESTORED", { itemId: item.id });
   res.json(item);
 });
 
@@ -154,8 +158,13 @@ router.delete("/items/:id/permanent", async (req: AuthedRequest, res) => {
   });
   if (!existing) return res.status(404).json({ error: "Not found in trash — soft-delete first" });
 
-  await prisma.vaultItem.delete({ where: { id: existing.id } });
-  await recordAuditEvent(req.userId!, "VAULT_ITEM_PERMANENTLY_DELETED", { itemId: existing.id });
+  await prisma.$transaction(async tx => {
+    const userId = req.userId!;
+    await lockActiveAccount(tx, userId);
+    const deleted = await tx.vaultItem.deleteMany({ where: { id: existing.id, userId, deletedAt: existing.deletedAt, updatedAt: existing.updatedAt } });
+    if (!deleted.count) throw new AssociationError(409);
+    await recordAuditEvent(userId, "VAULT_ITEM_PERMANENTLY_DELETED", { itemId: existing.id }, tx);
+  });
   res.status(204).send();
 });
 
@@ -175,26 +184,33 @@ router.get("/items/:id/versions", async (req: AuthedRequest, res) => {
 
 // ── Restore a prior version ─────────────────────────────────────────────────
 router.post("/items/:id/versions/:versionId/restore", async (req: AuthedRequest, res) => {
-  const existing = await prisma.vaultItem.findFirst({
-    where: { id: req.params.id, userId: req.userId, deletedAt: null },
-  });
-  if (!existing) return res.status(404).json({ error: "Not found" });
+  const item = await prisma.$transaction(async tx => {
+    const userId = req.userId!;
+    await lockActiveAccount(tx, userId);
+    await tx.$queryRaw`SELECT id FROM "VaultItem" WHERE id = ${req.params.id} AND "userId" = ${userId} FOR UPDATE`;
+    const existing = await tx.vaultItem.findFirst({
+      where: { id: req.params.id, userId: userId, deletedAt: null },
+    });
+    if (!existing) throw new AssociationError(404);
+    await lockParents(tx, userId, existing.walletId, existing.folderId, true);
 
-  const version = await prisma.vaultItemVersion.findFirst({
-    where: { id: req.params.versionId, itemId: existing.id },
-  });
-  if (!version) return res.status(404).json({ error: "Version not found" });
+    const version = await tx.vaultItemVersion.findFirst({
+      where: { id: req.params.versionId, itemId: existing.id },
+    });
+    if (!version) throw new AssociationError(404);
 
-  // Snapshot current state before restoring.
-  await prisma.vaultItemVersion.create({
-    data: { itemId: existing.id, ciphertext: existing.ciphertext, iv: existing.iv },
-  });
+    // Snapshot current state before restoring.
+    await tx.vaultItemVersion.create({
+      data: { itemId: existing.id, ciphertext: existing.ciphertext, iv: existing.iv },
+    });
 
-  const item = await prisma.vaultItem.update({
-    where: { id: existing.id },
-    data: { ciphertext: version.ciphertext, iv: version.iv },
+    const item = await tx.vaultItem.update({
+      where: { id: existing.id },
+      data: { ciphertext: version.ciphertext, iv: version.iv },
+    });
+    await recordAuditEvent(userId!, "VAULT_ITEM_VERSION_RESTORED", { itemId: item.id, versionId: version.id }, tx);
+    return item;
   });
-  await recordAuditEvent(req.userId!, "VAULT_ITEM_VERSION_RESTORED", { itemId: item.id, versionId: version.id });
   res.json(item);
 });
 

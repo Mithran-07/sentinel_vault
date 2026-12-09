@@ -148,13 +148,13 @@ export default function AuditPage() {
                     chainValid ? "bg-lime/15 text-lime border-lime/35" : "bg-danger/15 text-danger border-danger/35"
                   }`}
                 >
-                  {chainValid ? "SHA-256 Valid" : "Tamper Alert"}
+                  {chainValid ? "SHA-256 Valid" : "Verification failed"}
                 </span>
               </div>
               <p className="text-xs text-fg-muted mt-1 leading-relaxed">
                 {chainValid
-                  ? "Every event below is sequentially hashed into an immutable cryptographic chain. Any modification or truncation is mathematically detectable."
-                  : "Cryptographic validation failed. One or more events have broken hash-linkage or metadata corruption."}
+                  ? "Stored event contents and links verified. Detecting a removed suffix requires an independently recorded chain tip."
+                  : "A stored link or event hash could not be verified. Older events may lack the original hashing inputs."}
               </p>
             </div>
           </div>

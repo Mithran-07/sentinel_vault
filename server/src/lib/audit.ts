@@ -14,6 +14,18 @@ export interface AuditPayloadParams {
   ts: number;
 }
 
+function canonicalMetadata(value: unknown): Prisma.InputJsonValue | null {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return value;
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (Array.isArray(value)) return value.map(canonicalMetadata);
+  if (typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype) {
+    const entries = Object.entries(value).filter(([, field]) => field !== undefined);
+    return Object.fromEntries(entries.sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
+      .map(([key, field]) => [key, canonicalMetadata(field)]));
+  }
+  throw new Error("Unsupported audit metadata");
+}
+
 /**
  * Computes deterministic canonical JSON payload for an audit event.
  */
@@ -21,7 +33,7 @@ export function computeAuditEventPayload(params: AuditPayloadParams): string {
   return JSON.stringify({
     userId: params.userId,
     eventType: params.eventType,
-    metadata: params.metadata ?? {},
+    metadata: canonicalMetadata(params.metadata ?? {}),
     prevHash: params.prevHash,
     ts: params.ts,
   });
@@ -41,6 +53,11 @@ export interface AuditChainVerificationItem {
   prevHash: string;
   hash: string;
   sequence?: number;
+  userId?: string;
+  eventType?: string;
+  metadata?: unknown;
+  ts?: number;
+  createdAt?: Date;
 }
 
 /**
@@ -49,13 +66,34 @@ export interface AuditChainVerificationItem {
  */
 export function verifyAuditChainEntries(
   events: AuditChainVerificationItem[]
-): { valid: boolean; brokenAt: string | null } {
+): { valid: boolean; brokenAt: string | null; reason?: string } {
   let expectedPrev = GENESIS_HASH;
   for (const event of events) {
     if (event.prevHash !== expectedPrev) {
       return { valid: false, brokenAt: event.id };
     }
     expectedPrev = event.hash;
+  }
+  const ids = new Set<string>();
+  let lastSequence = -Infinity;
+  for (const event of events) {
+    const { id, sequence, userId, eventType, prevHash } = event;
+    if (ids.has(id) || (sequence !== undefined && (!Number.isSafeInteger(sequence) || sequence <= lastSequence)) || userId !== events[0].userId) {
+      return { valid: false, brokenAt: id, reason: "invalid_sequence_or_owner" };
+    }
+    ids.add(id);
+    if (sequence !== undefined) lastSequence = sequence;
+    const ts = event.createdAt?.getTime() ?? event.ts;
+    if (!userId || !eventType || ts === undefined || !Number.isSafeInteger(ts) || !event.metadata || typeof event.metadata !== "object" || Array.isArray(event.metadata)) {
+      return { valid: false, brokenAt: id, reason: "unverifiable_content" };
+    }
+    const payload = { userId, eventType, metadata: event.metadata as Record<string, unknown>, prevHash, ts };
+    if (computeAuditEventHash(payload) !== event.hash) {
+      // Legacy writers used insertion order. Only accept the retained representation
+      // when its exact digest matches; never guess timestamps or permutations.
+      if (crypto.createHash("sha256").update(JSON.stringify(payload)).digest("hex") === event.hash) continue;
+      return { valid: false, brokenAt: id, reason: "unverifiable_content" };
+    }
   }
   return { valid: true, brokenAt: null };
 }
@@ -90,7 +128,7 @@ export async function recordAuditEvent(
     const hash = computeAuditEventHash({ userId, eventType, metadata, prevHash, ts });
 
     return tx.auditEvent.create({
-      data: { userId, eventType, metadata: metadata as any, prevHash, hash },
+      data: { userId, eventType, metadata: canonicalMetadata(metadata) as Prisma.InputJsonObject, createdAt: new Date(ts), prevHash, hash },
     });
   };
 
@@ -101,7 +139,7 @@ export async function recordAuditEvent(
   return prisma.$transaction(executeInTx);
 }
 
-/** Verifies the integrity of a user's audit chain — detects any tampering or deletion. */
+/** Verifies the supplied history. Suffix removal requires an independent trusted tip. */
 export async function verifyAuditChain(userId: string) {
   const events = await prisma.auditEvent.findMany({
     where: { userId },

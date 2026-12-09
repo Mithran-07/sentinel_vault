@@ -1,9 +1,10 @@
-import { SAML, SamlConfig, Profile } from "@node-saml/node-saml";
+import { SAML, SamlConfig, CacheProvider, ValidateInResponseTo } from "@node-saml/node-saml";
 
 /**
  * Creates a SAML instance for a specific IdentityProvider config.
  */
 export function createSamlProvider(config: {
+  cacheProvider: CacheProvider;
   entityId: string;
   ssoUrl: string;
   x509Certificate: string;
@@ -19,7 +20,10 @@ export function createSamlProvider(config: {
     wantAssertionsSigned: true,
     wantAuthnResponseSigned: true,
     // Strict validation
-    validateInResponseTo: "never" as any, // We can enforce 'always' if we store request IDs
+    validateInResponseTo: ValidateInResponseTo.always,
+    cacheProvider: config.cacheProvider,
+    maxAssertionAgeMs: 300000,
+    requestIdExpirationPeriodMs: 300000,
     disableRequestedAuthnContext: true,
     idpIssuer: config.entityId, // Must match the IdP's entity ID
   };

@@ -12,5 +12,6 @@ export async function createOidcClient(config: {
     config.clientSecret
   );
 
+  openidClient.enableNonRepudiationChecks(clientConfig);
   return clientConfig;
 }

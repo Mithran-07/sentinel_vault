@@ -1,4 +1,8 @@
-import { Router } from "express";
+import { AuthenticationRejected, currentFactorChallenge, issueSession, lockActiveAccount } from "../lib/auth-transition";
+import { lockSsoContext } from "../lib/sso-context";
+import { IdentityProvider, Prisma } from "@prisma/client";
+import { DOMParser } from "@xmldom/xmldom";
+import { Router, Response, urlencoded } from "express";
 import { z } from "zod";
 import crypto from "crypto";
 import { v4 as uuidv4 } from "uuid";
@@ -13,7 +17,7 @@ import { prisma } from "../lib/prisma";
 import { requireAuth, AuthedRequest } from "../middleware/auth";
 import { requireOrgPermission } from "../middleware/orgAuth";
 import { recordAuditEvent } from "../lib/audit";
-import { signAccessToken, signRefreshToken } from "../lib/jwt";
+
 import { setRefreshCookie } from "../lib/cookies";
 import {
   assertKmsConfigured,
@@ -239,69 +243,67 @@ router.delete("/:orgId/sso/attributes/:id", requireAuth, requireOrgPermission("s
   res.json({ message: "Mapping deleted" });
 });
 
-// Zod schemas for auth callbacks
-const SSOAuthRequestSchema = z.object({
-  email: z.string().email(),
-});
-
 export const ssoAuthRouter = Router();
 
-ssoAuthRouter.get("/login", async (req, res) => {
-  const identifier = req.query.identifier as string;
-  if (!identifier) {
-    return res.status(400).json({ error: "Missing identifier (email)" });
+ssoAuthRouter.use((_req, res, next) => {
+  res.set({ "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
+  if (process.env.NODE_ENV === "production" && !supportsSsoOrigin(callbackBase, frontend)) {
+    return res.status(503).json({ error: "SSO requires a shared public HTTPS origin for the application and API" });
   }
+  next();
+});
 
-  // Domain discovery
-  const domain = identifier.split("@")[1];
-  if (!domain) {
-    return res.status(400).json({ error: "Invalid email format" });
-  }
+export function supportsSsoOrigin(api: string, client: string) {
+  try {
+    const url = new URL(api);
+    return url.protocol === "https:" && api === url.origin && client === url.origin;
+  } catch { return false; }
+}
 
-  // Find orgs by member email domain. (Realistically, domains should be verified and claimed by an org, 
-  // but for this phase we match by user email or let's assume we look up an org where a user with this email exists).
-  // Wait! A user might not exist yet if JIT is needed. We need a way to map domain to org.
-  // Without a `domains` array on `Organization`, we can look up an existing user.
-  // If the user doesn't exist, how do we know which org they belong to for JIT?
-  // We can query organizations that have this domain in their members, but what if no members exist?
-  // Let's rely on finding a user for now.
-  const user = await prisma.user.findUnique({
-    where: { email: identifier.toLowerCase().trim() },
-    include: { organizationMembers: { include: { org: { include: { identityProvider: true } } } } }
+const callbackBase = process.env.API_URL || "http://127.0.0.1:4000";
+const frontend = process.env.CLIENT_ORIGIN || "http://localhost:3000";
+const cookiePath = "/api/auth/sso";
+const secure = process.env.NODE_ENV === "production" || callbackBase.startsWith("https:");
+const hash = (value: string) => crypto.createHash("sha256").update(value).digest("hex");
+const secret = () => crypto.randomBytes(32).toString("base64url");
+
+async function samlProvider(idp: IdentityProvider, binding: string) {
+  const { createSamlProvider } = await import("../lib/saml");
+  return createSamlProvider({
+    entityId: idp.entityId!, ssoUrl: idp.ssoUrl!, x509Certificate: idp.x509Certificate!,
+    callbackUrl: callbackBase + "/api/auth/sso/saml/acs/" + idp.organizationId,
+    issuer: callbackBase + "/api/auth/sso/saml/metadata/" + idp.organizationId,
+    cacheProvider: {
+      async saveAsync(requestId, value) {
+        const createdAt = new Date(value);
+        await prisma.samlAuthRequest.create({ data: { requestId, providerId: idp.id, organizationId: idp.organizationId,
+          browserBindingHash: binding, createdAt, expiresAt: new Date(createdAt.getTime() + 300000) } });
+        return { value, createdAt: createdAt.getTime() };
+      },
+      async getAsync(requestId) {
+        const row = await prisma.samlAuthRequest.findFirst({ where: { requestId, providerId: idp.id, organizationId: idp.organizationId,
+          browserBindingHash: binding, createdAt: { gte: idp.updatedAt }, consumedAt: null, expiresAt: { gt: new Date() } } });
+        return row?.createdAt.toISOString() ?? null;
+      },
+      // The signed response's request and assertion are consumed together during receipt creation.
+      async removeAsync() { return null; },
+    },
   });
+}
 
-  if (!user) {
-    // If we want JIT, the user MUST be invited first, or we must use IdP-initiated flow.
-    // Or we must have Org-level Domain claiming. Since we don't have domain claiming,
-    // let's assume JIT means they must be invited first (status = INVITED), or we reject.
-    return res.status(404).json({ error: "No organization found for this email" });
-  }
-
-  const orgMember = user.organizationMembers[0];
-  if (!orgMember) {
-    return res.status(404).json({ error: "User is not part of any organization" });
-  }
-
-  const idp = orgMember.org.identityProvider;
-  if (!idp || !idp.isActive) {
-    return res.status(400).json({ error: "SSO is not configured for this organization" });
-  }
-
-  const callbackBase = process.env.API_URL || "http://127.0.0.1:4000";
-
+ssoAuthRouter.get("/login", async (req, res) => {
+  const parsed = z.string().trim().email().safeParse(req.query.identifier);
+  if (!parsed.success) return res.status(400).json({ error: "Invalid identifier" });
+  const members = await prisma.organizationMember.findMany({ where: { status: "ACTIVE",
+    user: { email: parsed.data.toLowerCase(), deletedAt: null, isSuspended: false, cryptoSetupPending: false },
+    org: { identityProvider: { isActive: true } } }, include: { org: { include: { identityProvider: true } } }, take: 2 });
+  if (members.length !== 1) return res.status(404).json({ error: "SSO provider unavailable or ambiguous" });
+  const idp = members[0].org.identityProvider!;
+  const binding = secret();
+  res.cookie("ssoBinding", binding, { httpOnly: true, secure, sameSite: idp.type === "SAML" ? "none" : "lax", path: cookiePath, maxAge: 360000 });
   if (idp.type === "SAML") {
-    const { createSamlProvider } = await import("../lib/saml");
-    const saml = createSamlProvider({
-      entityId: idp.entityId!,
-      ssoUrl: idp.ssoUrl!,
-      x509Certificate: idp.x509Certificate!,
-      issuer: `${callbackBase}/api/auth/sso/saml/metadata/${idp.organizationId}`,
-      callbackUrl: `${callbackBase}/api/auth/sso/saml/acs/${idp.organizationId}`,
-    });
-    
-    // We can't generate a redirect easily without an express req, but SAML class has `getAuthorizeUrlAsync`
-    const url = await saml.getAuthorizeUrlAsync("", "", {});
-    return res.json({ url });
+    const saml = await samlProvider(idp, hash(binding));
+    return res.json({ protocol: "SAML", loginUrl: await saml.getAuthorizeUrlAsync("", "", {}) });
   } else if (idp.type === "OIDC") {
     const { createOidcClient } = await import("../lib/oidc");
     if (!idp.clientSecretCiphertext) {
@@ -325,6 +327,7 @@ ssoAuthRouter.get("/login", async (req, res) => {
         providerId: idp.id,
         organizationId: idp.organizationId,
         state,
+        browserBindingHash: hash(binding),
         nonce,
         pkceVerifier: code_verifier,
         expiresAt: new Date(Date.now() + 5 * 60 * 1000), // 5 minutes expiry
@@ -342,7 +345,7 @@ ssoAuthRouter.get("/login", async (req, res) => {
       scope: "openid profile email"
     }).href;
     
-    return res.json({ url });
+    return res.json({ protocol: "OIDC", loginUrl: url });
   }
 
   return res.status(400).json({ error: "Invalid SSO configuration" });
@@ -354,181 +357,77 @@ export default router;
 // Public SSO auth router (no requireAuth — these are callback endpoints)
 // ────────────────────────────────────────────────────────────────────────────
 
-async function getMappedAttributes(providerId: string, claims: Record<string, any>): Promise<Record<string, any>> {
-  const mappings = await prisma.idpAttributeMapping.findMany({ where: { providerId } });
-  const mapped: Record<string, any> = { ...claims }; // base claims
-
-  for (const mapping of mappings) {
-    if (claims[mapping.idpAttribute] !== undefined) {
-      mapped[mapping.appAttribute] = claims[mapping.idpAttribute];
-    }
-  }
-  return mapped;
+// The stored receipt hash authenticates both random nonce and context tag.
+function contextTag(nonce: string, subject: string, issuer: string, protocol: string, providerUpdatedAt: string) {
+  return hash(JSON.stringify([nonce, subject, issuer, protocol, providerUpdatedAt]));
 }
 
-// We need a helper for processing the successful SSO user
-async function processSsoUser(subject: string, email: string, providerId: string, orgId: string) {
-  // Normalize email
-  const normalizedEmail = email.trim().toLowerCase();
-  
-  // 1. Look up by authoritative provider + subject
-  let ssoIdentity = await prisma.ssoIdentity.findUnique({
-    where: { providerId_subject: { providerId, subject } },
-    include: { user: true }
-  });
-
-  let user = ssoIdentity?.user;
-
-  if (user) {
-    if (user.isSuspended) {
-      throw new Error("User account is suspended");
-    }
-    // Verify membership
-    const member = await prisma.organizationMember.findUnique({
-      where: { orgId_userId: { orgId, userId: user.id } }
-    });
-    if (!member || member.status !== "ACTIVE") {
-      throw new Error("User is not an active member of this organization");
-    }
-  } else {
-    // Identity does not exist. Do NOT auto-link based on email collision.
-    const existingEmailUser = await prisma.user.findUnique({ where: { email: normalizedEmail } });
-    if (existingEmailUser) {
-      throw new Error("Email collision: Account already exists but is not linked to this SSO provider.");
-    }
-
-    // JIT Provisioning
-    user = await prisma.user.create({
-      data: {
-        email: normalizedEmail,
-        authHash: "sso_pending_" + uuidv4(), // Placeholder
-        kdfSalt: "sso_pending", 
-        encryptedVaultKeyCiphertext: "sso_pending",
-        encryptedVaultKeyIv: "sso_pending",
-        cryptoSetupPending: true,
-        ssoProviderId: providerId,
-        ssoSubjectId: subject,
-      }
-    });
-
-    // Add them to the org
-    await prisma.organizationMember.create({
-      data: {
-        orgId,
-        userId: user.id,
-        role: "MEMBER",
-        status: "ACTIVE"
-      }
-    });
-
-    // Bind identity
-    await prisma.ssoIdentity.create({
-      data: {
-        userId: user.id,
-        providerId,
-        subject
-      }
-    });
-
-    await recordAuditEvent(user.id, "user.jit_provisioned", { orgId, providerId, subject });
-  }
-
-  // Create session
-  const tokenFamily = uuidv4();
-  const session = await prisma.session.create({
-    data: {
-      userId: user.id,
-      tokenFamily,
-      lastTokenHash: "",
-      expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), // 30 days
-    }
-  });
-
-  const accessToken = signAccessToken({ sub: user.id, sessionId: session.id, email: user.email, isSuperAdmin: user.isSuperAdmin });
-  const refreshTokenStr = signRefreshToken(user.id, session.id, tokenFamily);
-  const hash = crypto.createHash("sha256").update(refreshTokenStr).digest("hex");
-  
-  await prisma.session.update({
-    where: { id: session.id },
-    data: { lastTokenHash: hash }
-  });
-
-  await prisma.refreshToken.create({
-    data: {
-      sessionId: session.id,
-      userId: user.id,
-      tokenHash: hash,
-      expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000)
-    }
-  });
-
-  await recordAuditEvent(user.id, "user.login.sso", { orgId, sessionId: session.id });
-
-  return { accessToken, refreshTokenStr, cryptoSetupPending: user.cryptoSetupPending };
+async function receipt(tx: Prisma.TransactionClient, idp: IdentityProvider, subject: string, issuer: string, binding: string) {
+  const identity = await tx.ssoIdentity.findUnique({ where: { providerId_subject: { providerId: idp.id, subject } } });
+  if (!identity || !issuer || identity.verifiedIssuer !== issuer || identity.verifiedProtocol !== idp.type) throw new AuthenticationRejected();
+  const user = await lockActiveAccount(tx, identity.userId);
+  if (user.cryptoSetupPending) throw new AuthenticationRejected();
+  const context = { providerId: idp.id, organizationId: idp.organizationId, ssoIdentityId: identity.id };
+  const providerUpdatedAt = idp.updatedAt.toISOString();
+  await lockSsoContext(tx, user.id, { ...context, subject, issuer, protocol: idp.type, providerUpdatedAt });
+  const nonce = secret();
+  const ticket = nonce + "." + contextTag(nonce, subject, issuer, idp.type, providerUpdatedAt);
+  await tx.ssoCompletion.create({ data: { ...context, userId: user.id, ticketHash: hash(ticket), browserBindingHash: binding, expiresAt: new Date(Date.now() + 60000) } });
+  return ticket;
 }
 
-ssoAuthRouter.post("/saml/acs/:orgId", async (req, res) => {
-  const { orgId } = req.params;
-  const idp = await prisma.identityProvider.findUnique({ where: { organizationId: orgId } });
-  
-  if (!idp || idp.type !== "SAML" || !idp.isActive) {
-    return res.status(400).json({ error: "Invalid or inactive SAML configuration" });
-  }
+function redirect(res: Response, ticket: string) {
+  res.cookie("ssoReceipt", ticket, { httpOnly: true, secure, sameSite: "lax", path: cookiePath, maxAge: 60000 });
+  return res.redirect(302, frontend + "/sso-callback");
+}
 
-  const callbackBase = process.env.API_URL || "http://127.0.0.1:4000";
-  const { createSamlProvider } = await import("../lib/saml");
-  const saml = createSamlProvider({
-    entityId: idp.entityId!,
-    ssoUrl: idp.ssoUrl!,
-    x509Certificate: idp.x509Certificate!,
-    issuer: `${callbackBase}/api/auth/sso/saml/metadata/${idp.organizationId}`,
-    callbackUrl: `${callbackBase}/api/auth/sso/saml/acs/${idp.organizationId}`,
-  });
+const samlProtocol = "urn:oasis:names:tc:SAML:2.0:protocol";
 
+function directProtocolChild(parent: Element, name: string) {
+  const children = Array.from(parent.childNodes).filter((node): node is Element => node.nodeType === 1);
+  const matches = children.filter(child => child.namespaceURI === samlProtocol && child.localName === name);
+  return matches.length === 1 ? matches[0] : null;
+}
+
+ssoAuthRouter.post("/saml/acs/:orgId", urlencoded({ extended: false, limit: "1mb" }), async (req, res) => {
   try {
+    if (!req.cookies?.ssoBinding) throw new AuthenticationRejected();
+    const binding = hash(req.cookies.ssoBinding);
+    const idp = await prisma.identityProvider.findUniqueOrThrow({ where: { organizationId: req.params.orgId } });
+    if (!idp.isActive || idp.type !== "SAML") throw new AuthenticationRejected();
+    const saml = await samlProvider(idp, binding);
     const { profile } = await saml.validatePostResponseAsync(req.body);
-    const mappedProfile = await getMappedAttributes(idp.id, profile || {});
-    const email = mappedProfile?.email || mappedProfile?.nameID || mappedProfile?.mail;
-    
-    if (!email) {
-      return res.status(400).json({ error: "SAML response missing email claim" });
-    }
-
-    const subject = mappedProfile?.nameID || email;
-
-    // Check durable replay barrier
-    if (profile?.inResponseTo) {
-      try {
-        await prisma.samlAssertionReplay.create({
-          data: {
-            providerId: idp.id,
-            assertionId: String(profile.inResponseTo), // Using inResponseTo or assertion ID
-            expiresAt: new Date(Date.now() + 5 * 60 * 1000)
-          }
-        });
-      } catch (err) {
-        return res.status(401).json({ error: "SAML assertion replay detected" });
-      }
-    }
-
-    const { accessToken, refreshTokenStr, cryptoSetupPending } = await processSsoUser(subject, email, idp.id, orgId);
-
-    // Normally we'd set the refresh token in cookie and redirect to frontend 
-    // where they can get the access token from the URL hash or we just set both in cookies.
-    // For simplicity, we can set them in cookies and redirect.
-    setRefreshCookie(res, refreshTokenStr);
-    const frontendUrl = process.env.CLIENT_ORIGIN || "http://localhost:3000";
-    
-    return res.redirect(`${frontendUrl}/sso-callback?token=${accessToken}&setupPending=${cryptoSetupPending}`);
-  } catch {
-    return res.status(401).json({ error: "SAML authentication failed" });
-  }
+    const assertion = profile?.getAssertion?.()?.Assertion as any;
+    const subject = assertion?.Subject?.[0];
+    const subjectId = subject?.NameID?.[0]?._;
+    const requestId = profile?.inResponseTo;
+    const assertionId = assertion?.$?.ID;
+    const destination = callbackBase + "/api/auth/sso/saml/acs/" + idp.organizationId;
+    const xml = profile?.getSamlResponseXml?.();
+    const root = xml && new DOMParser().parseFromString(xml, "text/xml").documentElement;
+    const confirmation = subject?.SubjectConfirmation?.[0]?.SubjectConfirmationData?.[0]?.$;
+    const status = root && root.namespaceURI === samlProtocol && root.localName === "Response" && directProtocolChild(root, "Status");
+    const code = status && directProtocolChild(status, "StatusCode");
+    if (!code || code.getAttribute("Value") !== "urn:oasis:names:tc:SAML:2.0:status:Success" || code.getElementsByTagNameNS(samlProtocol, "StatusCode").length > 0 ||
+        subject?.SubjectConfirmation?.[0]?.$?.Method !== "urn:oasis:names:tc:SAML:2.0:cm:bearer" ||
+        !root || root.getAttribute("Destination") !== destination || assertion?.Issuer?.[0]?._ !== idp.entityId ||
+        !subjectId || !assertionId || typeof requestId !== "string" || subject?.SubjectConfirmation?.length !== 1 ||
+        confirmation?.Recipient !== destination || confirmation?.InResponseTo !== requestId ||
+        !(Date.parse(confirmation?.NotOnOrAfter) > Date.now())) throw new AuthenticationRejected();
+    const ticket = await prisma.$transaction(async tx => {
+      const claim = await tx.samlAuthRequest.updateMany({ where: { requestId, organizationId: idp.organizationId, providerId: idp.id,
+        browserBindingHash: binding, createdAt: { gte: idp.updatedAt }, consumedAt: null, expiresAt: { gt: new Date() } }, data: { consumedAt: new Date() } });
+      if (claim.count !== 1) throw new AuthenticationRejected();
+      await tx.samlAssertionReplay.create({ data: { providerId: idp.id, assertionId } });
+      return receipt(tx, idp, subjectId, assertion.Issuer[0]._, binding);
+    });
+    return redirect(res, ticket);
+  } catch { return res.status(401).json({ error: "SAML authentication failed" }); }
 });
 
-// Note: The callback endpoint doesn't need orgId from URL, it gets it from the transaction state
 ssoAuthRouter.get("/oidc/callback", async (req, res) => {
   const state = req.query.state as string;
-  if (!state) {
+  if (typeof state !== "string" || !state) {
     return res.status(400).json({ error: "Missing state parameter" });
   }
 
@@ -546,17 +445,19 @@ ssoAuthRouter.get("/oidc/callback", async (req, res) => {
     return res.status(401).json({ error: "OIDC transaction already consumed" });
   }
 
-  // Atomically consume
-  await prisma.ssoTransaction.update({
-    where: { id: transaction.id },
-    data: { consumedAt: new Date() }
+  if (!req.cookies?.ssoBinding) return res.status(401).json({ error: "Invalid SSO binding" });
+  const binding = hash(req.cookies.ssoBinding);
+  const claim = await prisma.ssoTransaction.updateMany({
+    where: { id: transaction.id, browserBindingHash: binding, consumedAt: null, expiresAt: { gt: new Date() } },
+    data: { consumedAt: new Date() },
   });
+  if (claim.count !== 1) return res.status(401).json({ error: "Invalid SSO state" });
 
   const orgId = transaction.organizationId;
   
   const idp = await prisma.identityProvider.findUnique({ where: { organizationId: orgId } });
 
-  if (!idp || idp.type !== "OIDC" || !idp.isActive || idp.id !== transaction.providerId) {
+  if (!idp || idp.type !== "OIDC" || !idp.isActive || idp.id !== transaction.providerId || idp.updatedAt > transaction.createdAt) {
     return res.status(400).json({ error: "Invalid or inactive OIDC configuration" });
   }
 
@@ -586,7 +487,8 @@ ssoAuthRouter.get("/oidc/callback", async (req, res) => {
   try {
     // OpenID Client v6 syntax for auth code exchange
     // URL containing the query string from IdP
-    const currentUrl = new URL(req.originalUrl, callbackBase);
+    const currentUrl = new URL(redirect_uri);
+    currentUrl.search = new URL(req.originalUrl, callbackBase).search;
     const tokens = await openidClient.authorizationCodeGrant(client, currentUrl, {
       expectedState: state,
       expectedNonce: nonce,
@@ -594,26 +496,46 @@ ssoAuthRouter.get("/oidc/callback", async (req, res) => {
     });
 
     const claims = tokens.claims();
-    const mappedClaims = await getMappedAttributes(idp.id, claims || {});
-    
-    if (!mappedClaims || !mappedClaims.email) {
-       return res.status(400).json({ error: "OIDC missing email claim" });
-    }
-    
-    const subject = mappedClaims.sub || (mappedClaims.email as string);
-
-    const { accessToken, refreshTokenStr, cryptoSetupPending } = await processSsoUser(subject, mappedClaims.email as string, idp.id, orgId);
-
-    // Clear old cookies if any exist
-    res.clearCookie("oidc_state");
-    res.clearCookie("oidc_nonce");
-    res.clearCookie("oidc_verifier");
-
-    setRefreshCookie(res, refreshTokenStr);
-    const frontendUrl = process.env.CLIENT_ORIGIN || "http://localhost:3000";
-    
-    return res.redirect(`${frontendUrl}/sso-callback?token=${accessToken}&setupPending=${cryptoSetupPending}`);
+    if (!claims || typeof claims.sub !== "string" || !claims.sub || claims.iss !== idp.issuer || !claims.iss) throw new AuthenticationRejected();
+    const ticket = await prisma.$transaction(tx => receipt(tx, idp, claims.sub!, claims.iss!, binding));
+    return redirect(res, ticket);
   } catch (err) {
     return res.status(401).json({ error: "OIDC authentication failed" });
   }
+});
+
+
+ssoAuthRouter.post("/complete", async (req, res) => {
+  if ((req.get("Origin") && req.get("Origin") !== frontend) || req.get("X-Requested-With") !== "SentinelVault" || !req.cookies?.ssoReceipt || !req.cookies?.ssoBinding)
+    return res.status(401).json({ error: "Missing SSO completion context" });
+  try {
+    const result = await prisma.$transaction(async tx => {
+      const ticketHash = hash(req.cookies.ssoReceipt);
+      const ticket = await tx.ssoCompletion.findUniqueOrThrow({ where: { ticketHash }, include: { identity: true, provider: true } });
+      const user = await lockActiveAccount(tx, ticket.userId);
+      const { verifiedIssuer: issuer, verifiedProtocol: protocol, subject } = ticket.identity;
+      if (!issuer || !protocol) throw new AuthenticationRejected();
+      const providerUpdatedAt = ticket.provider.updatedAt.toISOString();
+      const sso = { providerId: ticket.providerId, organizationId: ticket.organizationId,
+        ssoIdentityId: ticket.ssoIdentityId, subject, issuer, protocol, providerUpdatedAt };
+      const [nonce, tag] = req.cookies.ssoReceipt.split(".");
+      if (tag !== contextTag(nonce, subject, issuer, protocol, providerUpdatedAt)) throw new AuthenticationRejected();
+      await lockSsoContext(tx, user.id, sso);
+      if (user.cryptoSetupPending) throw new AuthenticationRejected();
+      const claim = await tx.ssoCompletion.updateMany({ where: { ticketHash, consumedAt: null, expiresAt: { gt: new Date() },
+        browserBindingHash: hash(req.cookies.ssoBinding) }, data: { consumedAt: new Date() } });
+      if (claim.count !== 1) throw new AuthenticationRejected();
+      const account = { email: user.email, kdf: { salt: user.kdfSalt, memoryKb: user.kdfMemoryKb, iterations: user.kdfIterations, parallelism: user.kdfParallelism } };
+      const challenge = await currentFactorChallenge(tx, user.id, sso);
+      if (challenge) return { body: { ...account, ...challenge } };
+      const issued = await issueSession(tx, user, { ipAddress: req.ip, userAgent: req.get("user-agent") });
+      await recordAuditEvent(user.id, "user.login.sso", { sessionId: issued.session.id, orgId: sso.organizationId }, tx);
+      return { refresh: issued.refreshToken, body: { ...account, accessToken: issued.accessToken,
+        encryptedVaultKey: { ciphertext: user.encryptedVaultKeyCiphertext, iv: user.encryptedVaultKeyIv } } };
+    });
+    res.clearCookie("ssoReceipt", { path: cookiePath });
+    res.clearCookie("ssoBinding", { path: cookiePath });
+    if (result.refresh) setRefreshCookie(res, result.refresh);
+    return res.json(result.body);
+  } catch { return res.status(401).json({ error: "SSO completion failed" }); }
 });

@@ -1,0 +1,7 @@
+# CP1E release evidence
+
+CP1E was tested on a disposable PostgreSQL database with synthetic accounts. The checkpoint passed 289 established tests and 17 review cases, including the four retained CP1D assertions. A repeat passed all 17 review cases. Both typechecks, both production builds and Prisma schema validation passed at that checkpoint. Those counts describe the historical CP1E verification. The V2 candidate's separate build and browser evidence is in the [release candidate report](../product/RELEASE_CANDIDATE.md).
+
+The checkpoint preserved issuer and protocol provenance on SSO identity links, rejected invalid SAML response status, coordinated credential deletion and restoration, and made destructive mutations and their audit events transactional. The schema change was exercised with empty and populated disposable datasets. Legacy links without verified provenance were retained and remain ineligible for SSO until deliberately relinked. [Additive SQL migration](../../server/prisma/migrations/202611150001_cp1e_identity_binding/migration.sql)
+
+Isolated Chrome verified SAML receipt completion on a shared public HTTPS origin with a synthetic provider. A split-origin attempt was rejected. Public Vercel and backend deployment configuration require separate verification. CP1E independent acceptance remains pending. Detailed historical reports and machine-specific logs are retained in the local review workspace.

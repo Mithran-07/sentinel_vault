@@ -6,14 +6,18 @@ import cookieParser from "cookie-parser";
 jest.mock("../../lib/prisma", () => ({
   prisma: {
     user: {
-      findUniqueOrThrow: jest.fn(),
+      findUnique: jest.fn(),
     },
     refreshToken: {
       findUnique: jest.fn(),
-      update: jest.fn(),
+      updateMany: jest.fn(),
       create: jest.fn(),
     },
+    $transaction: jest.fn(),
+    $executeRaw: jest.fn(),
+    $queryRaw: jest.fn(),
     session: {
+      findUnique: jest.fn(),
       update: jest.fn(),
     },
   },
@@ -49,9 +53,15 @@ describe("Anti-CSRF Protection Unit Tests (/api/auth/refresh)", () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    (prisma.user.findUniqueOrThrow as jest.Mock).mockResolvedValue({
+    (prisma.user.findUnique as jest.Mock).mockResolvedValue({
       id: "user-123",
       email: "test@example.com",
+    });
+    (prisma.$transaction as jest.Mock).mockImplementation((work) => work(prisma));
+    (prisma.refreshToken.updateMany as jest.Mock).mockResolvedValue({ count: 1 });
+    (prisma.session.findUnique as jest.Mock).mockResolvedValue({
+      id: "sess-123", userId: "user-123", tokenFamily: "family-123", revokedAt: null,
+      expiresAt: new Date(Date.now() + 86400000), lastActiveAt: new Date(),
     });
     (prisma.refreshToken.create as jest.Mock).mockResolvedValue({});
     (prisma.session.update as jest.Mock).mockResolvedValue({});
@@ -84,11 +94,11 @@ describe("Anti-CSRF Protection Unit Tests (/api/auth/refresh)", () => {
     (verifyRefreshToken as jest.Mock).mockReturnValue({
       sub: "user-123",
       email: "test@example.com",
-      tokenId: "token-123",
+      jti: "token-123", sessionId: "sess-123", family: "family-123",
     });
 
     (prisma.refreshToken.findUnique as jest.Mock).mockResolvedValue({
-      id: "token-123",
+      id: "token-123", userId: "user-123", sessionId: "sess-123",
       tokenHash: "mock_token_hash",
       usedAt: null,
       revoked: false,
@@ -96,7 +106,6 @@ describe("Anti-CSRF Protection Unit Tests (/api/auth/refresh)", () => {
       session: { id: "sess-123", revokedAt: null },
     });
 
-    (prisma.refreshToken.update as jest.Mock).mockResolvedValue({});
 
     const res = await request(app)
       .post("/api/auth/refresh")
@@ -114,11 +123,11 @@ describe("Anti-CSRF Protection Unit Tests (/api/auth/refresh)", () => {
     (verifyRefreshToken as jest.Mock).mockReturnValue({
       sub: "user-123",
       email: "test@example.com",
-      tokenId: "token-123",
+      jti: "token-123", sessionId: "sess-123", family: "family-123",
     });
 
     (prisma.refreshToken.findUnique as jest.Mock).mockResolvedValue({
-      id: "token-123",
+      id: "token-123", userId: "user-123", sessionId: "sess-123",
       tokenHash: "mock_token_hash",
       usedAt: null,
       revoked: false,
@@ -126,7 +135,6 @@ describe("Anti-CSRF Protection Unit Tests (/api/auth/refresh)", () => {
       session: { id: "sess-123", revokedAt: null },
     });
 
-    (prisma.refreshToken.update as jest.Mock).mockResolvedValue({});
 
     const res = await request(app)
       .post("/api/auth/refresh")
@@ -143,11 +151,11 @@ describe("Anti-CSRF Protection Unit Tests (/api/auth/refresh)", () => {
     (verifyRefreshToken as jest.Mock).mockReturnValue({
       sub: "user-123",
       email: "test@example.com",
-      tokenId: "token-123",
+      jti: "token-123", sessionId: "sess-123", family: "family-123",
     });
 
     (prisma.refreshToken.findUnique as jest.Mock).mockResolvedValue({
-      id: "token-123",
+      id: "token-123", userId: "user-123", sessionId: "sess-123",
       tokenHash: "mock_token_hash",
       usedAt: null,
       revoked: false,
@@ -155,7 +163,6 @@ describe("Anti-CSRF Protection Unit Tests (/api/auth/refresh)", () => {
       session: { id: "sess-123", revokedAt: null },
     });
 
-    (prisma.refreshToken.update as jest.Mock).mockResolvedValue({});
 
     const res = await request(app)
       .post("/api/auth/refresh")

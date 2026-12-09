@@ -27,7 +27,7 @@ export default function EnterpriseLoginPage() {
       
       const data = await res.json();
       
-      if (data.loginUrl) {
+      if (["OIDC", "SAML"].includes(data.protocol) && typeof data.loginUrl === "string" && new URL(data.loginUrl).protocol === "https:") {
         window.location.href = data.loginUrl;
       } else {
         throw new Error("Invalid SSO configuration returned from server");

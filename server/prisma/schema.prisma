@@ -12,6 +12,7 @@ datasource db {
 }
 
 model User {
+  ssoCompletions SsoCompletion[]
   id                          String    @id @default(uuid())
   email                       String    @unique
   // Server-side hash of the client-computed auth hash (double hashing — see docs/02-cryptographic-architecture.md)
@@ -258,6 +259,7 @@ model AuditEvent {
 // ── Phase 4.1 Organizations & Membership ─────────────────────────────────────
 
 model Organization {
+  ssoCompletions SsoCompletion[]
   id        String   @id @default(uuid())
   name      String
   createdAt DateTime @default(now())
@@ -297,6 +299,8 @@ model OrganizationInvitation {
 // ── Phase 4.9 Enterprise SSO & Identity Provider ─────────────────────────────
 
 model IdentityProvider {
+  ssoCompletions SsoCompletion[]
+  samlAuthRequests SamlAuthRequest[]
   id                     String       @id @default(uuid())
   organizationId         String       @unique
   organization           Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
@@ -323,6 +327,9 @@ model IdentityProvider {
 }
 
 model SsoIdentity {
+  verifiedIssuer String?
+  verifiedProtocol String?
+  ssoCompletions SsoCompletion[]
   id             String    @id @default(uuid())
   userId         String
   user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -335,6 +342,7 @@ model SsoIdentity {
 }
 
 model SsoTransaction {
+  browserBindingHash String?
   id             String    @id @default(uuid())
   providerId     String
   provider       IdentityProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
@@ -370,3 +378,34 @@ model IdpAttributeMapping {
   @@unique([providerId, idpAttribute, appAttribute])
 }
 
+
+model SamlAuthRequest {
+  id String @id @default(uuid())
+  requestId String @unique
+  providerId String
+  provider IdentityProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  organizationId String
+  browserBindingHash String
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  consumedAt DateTime?
+  @@index([expiresAt])
+}
+
+model SsoCompletion {
+  id String @id @default(uuid())
+  ticketHash String @unique
+  browserBindingHash String
+  providerId String
+  provider IdentityProvider @relation(fields: [providerId], references: [id], onDelete: Cascade)
+  organizationId String
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  ssoIdentityId String
+  identity SsoIdentity @relation(fields: [ssoIdentityId], references: [id], onDelete: Cascade)
+  userId String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  expiresAt DateTime
+  consumedAt DateTime?
+  @@index([expiresAt])
+}

@@ -1,8 +1,8 @@
+import { lockSsoContext } from "../lib/sso-context";
 import { Router, Response } from "express";
 import { z } from "zod";
 import rateLimit from "express-rate-limit";
 import { UAParser } from "ua-parser-js";
-import crypto from "crypto";
 import { prisma } from "../lib/prisma";
 import { requireAuth, AuthedRequest } from "../middleware/auth";
 import {
@@ -11,7 +11,10 @@ import {
   createPasskeyAuthenticationOptions,
   verifyPasskeyAuthentication,
 } from "../lib/passkey";
-import { signAccessToken, signRefreshToken } from "../lib/jwt";
+import { verifyAccessToken } from "../lib/jwt";
+import { consumeMfaChallengeJti } from "../lib/mfa";
+import { AuthenticationRejected, lockEnrollmentSession, lockActiveAccount, issueSession } from "../lib/auth-transition";
+import { ChallengeStoreUnavailableError } from "../lib/challenge-store";
 import { recordAuditEvent } from "../lib/audit";
 import { parseDeviceType, generateDeviceFingerprint, evaluateSuspiciousDevice } from "../lib/device";
 
@@ -37,10 +40,6 @@ const managementRateLimiter = rateLimit({
 });
 
 import { setRefreshCookie } from "../lib/cookies";
-
-function hashToken(token: string): string {
-  return crypto.createHash("sha256").update(token).digest("hex");
-}
 
 function parseDevice(userAgentStr?: string) {
   if (!userAgentStr) return { browser: "Unknown", os: "Unknown" };
@@ -118,22 +117,26 @@ router.post("/register/complete", requireAuth, registerRateLimiter, async (req: 
       return res.status(409).json({ error: "This passkey has already been registered" });
     }
 
-    const passkey = await prisma.passkey.create({
-      data: {
-        userId,
-        credentialId: credential.id,
-        publicKey: Buffer.from(credential.publicKey).toString("base64url"),
-        signCount: credential.counter,
-        deviceType: credentialDeviceType || "multiDevice",
-        name: name || "Security Key / Passkey",
-        transports: credential.transports ? JSON.stringify(credential.transports) : null,
-      },
-    });
+    const passkey = await prisma.$transaction(async tx => {
+      await lockEnrollmentSession(tx, userId, req.sessionId);
+      const passkey = await tx.passkey.create({
+        data: {
+          userId,
+          credentialId: credential.id,
+          publicKey: Buffer.from(credential.publicKey).toString("base64url"),
+          signCount: credential.counter,
+          deviceType: credentialDeviceType || "multiDevice",
+          name: name || "Security Key / Passkey",
+          transports: credential.transports ? JSON.stringify(credential.transports) : null,
+        },
+      });
 
-    await recordAuditEvent(userId, "PASSKEY_REGISTERED", { passkeyId: passkey.id, name: passkey.name });
+      await recordAuditEvent(userId, "PASSKEY_REGISTERED", { passkeyId: passkey.id, name: passkey.name }, tx);
+      return passkey;
+    });
     res.json({ success: true, passkey });
   } catch (err) {
-    return res.status(400).json({ error: err instanceof Error ? err.message : "Passkey registration failed" });
+    return res.status(err instanceof AuthenticationRejected ? 401 : 400).json({ error: "Passkey registration failed" });
   }
 });
 
@@ -158,7 +161,7 @@ router.post("/authenticate/begin", authenticateRateLimiter, async (req, res) => 
   }
 
   const { options, challengeId } = await createPasskeyAuthenticationOptions(userPasskeys);
-  
+
   if (email) {
     const user = await prisma.user.findUnique({ where: { email } });
     if (user) {
@@ -172,6 +175,7 @@ router.post("/authenticate/begin", authenticateRateLimiter, async (req, res) => 
 // ── POST /api/auth/passkeys/authenticate/complete ───────────────────────────
 const authCompleteSchema = z.object({
   challengeId: z.string(),
+  mfaToken: z.string().optional(),
   response: z.any(),
 });
 
@@ -179,19 +183,29 @@ router.post("/authenticate/complete", authenticateRateLimiter, async (req, res) 
   const parsed = authCompleteSchema.safeParse(req.body);
   if (!parsed.success) return res.status(400).json({ error: "Invalid payload" });
 
-  const { challengeId, response } = parsed.data;
-  const credentialId = response.id;
+  const { challengeId, response, mfaToken } = parsed.data;
+  const credentialId = response?.id;
+  if (typeof credentialId !== "string") return res.status(400).json({ error: "Invalid payload" });
 
   const passkey = await prisma.passkey.findUnique({
     where: { credentialId },
     include: { user: true },
   });
 
-  if (!passkey) {
+  if (!passkey || passkey.user.isSuspended || passkey.user.deletedAt) {
     return res.status(401).json({ error: "Unrecognized or deleted passkey credential" });
   }
 
   try {
+    // When completing password + passkey MFA, bind both factors to the same user
+    // and consume the same JTI namespace used by TOTP and recovery.
+    let mfaPayload: (ReturnType<typeof verifyAccessToken> & { exp?: number }) | undefined;
+    if (mfaToken) {
+      try { mfaPayload = verifyAccessToken(mfaToken); } catch { throw new AuthenticationRejected(); }
+      if (mfaPayload.purpose !== "mfa_challenge" || mfaPayload.sub !== passkey.userId || !mfaPayload.jti ||
+          !mfaPayload.exp || mfaPayload.exp * 1000 <= Date.now()) throw new AuthenticationRejected();
+      if (!await consumeMfaChallengeJti(mfaPayload.jti, Math.max(1, mfaPayload.exp - Math.floor(Date.now() / 1000)) + 60)) throw new AuthenticationRejected();
+    }
     const verification = await verifyPasskeyAuthentication(challengeId, response, {
       credentialId: passkey.credentialId,
       publicKey: passkey.publicKey,
@@ -215,12 +229,6 @@ router.post("/authenticate/complete", authenticateRateLimiter, async (req, res) 
       return res.status(401).json({ error: "Security violation: Authenticator sign counter anomaly detected" });
     }
 
-    // Update passkey sign count and last used timestamp
-    await prisma.passkey.update({
-      where: { id: passkey.id },
-      data: { signCount: newCounter, lastUsedAt: new Date() },
-    });
-
     // Create Session & tokens (integrating with Phase 3.2 Session architecture)
     const userAgentStr = req.headers["user-agent"];
     const { browser, os } = parseDevice(userAgentStr);
@@ -228,63 +236,25 @@ router.post("/authenticate/complete", authenticateRateLimiter, async (req, res) 
     const deviceFingerprint = generateDeviceFingerprint(passkey.userId, userAgentStr);
     const isSuspicious = await evaluateSuspiciousDevice(passkey.userId, browser, os, deviceFingerprint);
 
-    const session = await prisma.session.create({
-      data: {
-        userId: passkey.userId,
-        tokenFamily: crypto.randomUUID(),
-        lastTokenHash: "",
-        ipAddress: req.ip,
-        userAgent: userAgentStr,
-        browser,
-        os,
-        deviceType,
-        deviceFingerprint,
-        isSuspicious,
-        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-      },
-    });
-
-    await recordAuditEvent(passkey.userId, "DEVICE_SESSION_CREATED", {
-      sessionId: session.id,
-      browser,
-      os,
-      deviceType,
-      ip: req.ip,
-      isSuspicious,
-      authMethod: "passkey",
-    });
-
-    if (isSuspicious) {
-      await recordAuditEvent(passkey.userId, "SUSPICIOUS_DEVICE_DETECTED", {
-        sessionId: session.id,
-        browser,
-        os,
-        deviceType,
-        ip: req.ip,
-        reason: "new_unrecognized_device",
+    const { accessToken, refreshToken } = await prisma.$transaction(async (tx) => {
+      const user = await lockActiveAccount(tx, passkey.userId);
+      if (mfaPayload?.sso) await lockSsoContext(tx, passkey.userId, mfaPayload.sso);
+      if (mfaPayload?.exp && mfaPayload.exp * 1000 <= Date.now()) throw new AuthenticationRejected();
+      const updated = await tx.passkey.updateMany({
+        where: { id: passkey.id, userId: user.id, signCount: passkey.signCount },
+        data: { signCount: newCounter, lastUsedAt: new Date() },
       });
-    }
-
-    const accessToken = signAccessToken({ sub: passkey.userId, sessionId: session.id, email: passkey.user.email, isSuperAdmin: passkey.user.isSuperAdmin });
-    const refreshToken = signRefreshToken(passkey.userId, session.id, session.tokenFamily);
-
-    const tokenHash = hashToken(refreshToken);
-    await prisma.refreshToken.create({
-      data: {
-        sessionId: session.id,
-        userId: passkey.userId,
-        tokenHash,
-        expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
-      },
+      if (updated.count !== 1) throw new AuthenticationRejected();
+      const issued = await issueSession(tx, user, {
+        ipAddress: req.ip, userAgent: userAgentStr, browser, os, deviceType, deviceFingerprint, isSuspicious,
+      });
+      const metadata = { sessionId: issued.session.id, browser, os, deviceType, ip: req.ip, isSuspicious };
+      await recordAuditEvent(user.id, "DEVICE_SESSION_CREATED", { ...metadata, authMethod: "passkey" }, tx);
+      if (isSuspicious) await recordAuditEvent(user.id, "SUSPICIOUS_DEVICE_DETECTED", { ...metadata, reason: "new_unrecognized_device" }, tx);
+      await recordAuditEvent(user.id, "PASSKEY_AUTHENTICATION_SUCCESS", { passkeyId: passkey.id }, tx);
+      await recordAuditEvent(user.id, "LOGIN_SUCCESS", { ip: req.ip, method: "passkey" }, tx);
+      return issued;
     });
-
-    await prisma.session.update({
-      where: { id: session.id },
-      data: { lastTokenHash: tokenHash },
-    });
-
-    await recordAuditEvent(passkey.userId, "PASSKEY_AUTHENTICATION_SUCCESS", { passkeyId: passkey.id });
-    await recordAuditEvent(passkey.userId, "LOGIN_SUCCESS", { ip: req.ip, method: "passkey" });
 
     setRefreshCookie(res, refreshToken);
     res.json({
@@ -301,7 +271,7 @@ router.post("/authenticate/complete", authenticateRateLimiter, async (req, res) 
       },
     });
   } catch (err) {
-    return res.status(401).json({ error: err instanceof Error ? err.message : "Passkey authentication failed" });
+    return res.status(err instanceof ChallengeStoreUnavailableError ? 503 : 401).json({ error: "Passkey authentication failed; sign in again to retry" });
   }
 });
 
