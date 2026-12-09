@@ -11,6 +11,7 @@ import { ActiveSessions } from "@/components/ActiveSessions";
 import { MfaSettings } from "@/components/MfaSettings";
 import { PasskeySettings } from "@/components/PasskeySettings";
 import { RecoveryCodeSettings } from "@/components/RecoveryCodeSettings";
+import { ScreenHeading } from "@/components/ScreenHeading";
 import { AppShell } from "@/components/AppShell";
 import { 
   ShieldCheck, 
@@ -153,23 +154,37 @@ export default function SecuritySettingsPage() {
   if (!vaultKey) return null;
 
   return (
-    <AppShell pageTitle="Security Center">
-      {/* ── SECURITY POSTURE VERIFIED BANNER ──────────────────────────────── */}
-      <div className="panel p-6 mb-6 bg-gradient-to-r from-surface-2/60 via-surface to-surface-2/40 border-line relative overflow-hidden">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
-          <div>
-            <div className="eyebrow flex items-center gap-1.5 mb-2">
-              <ShieldCheck size={14} className="text-lime" />
-              <span>Cryptographic Health & Posture</span>
-            </div>
-            <h2 className="font-display text-xl sm:text-2xl font-bold text-fg tracking-tight">
-              Honest Security Verification
-            </h2>
-            <p className="text-xs text-fg-muted mt-1.5 max-w-2xl leading-relaxed">
-              Every status shown below is grounded in actual telemetry and local client-side evaluation. No simulated or arbitrary security scores are ever presented.
-            </p>
-          </div>
+    <AppShell pageTitle="Security settings">
+      <ScreenHeading title="Security settings." description="Manage authentication, recovery and active devices." />
+        <div className="grid grid-cols-2 gap-1 rounded-panel border border-line bg-surface p-1.5 mb-5 sm:grid-cols-5">
+          {[
+            { id: "overview", label: "Overview" },
+            { id: "passkeys", label: "Passkeys & FIDO2" },
+            { id: "mfa", label: "Two-Factor (TOTP)" },
+            { id: "recovery", label: "Recovery codes" },
+            { id: "sessions", label: "Active Sessions" },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              aria-pressed={activeTab === tab.id}
+              onClick={() => setActiveTab(tab.id as any)}
+              className={`px-2 py-3 rounded-btn text-sm font-semibold transition-colors ${
+                activeTab === tab.id
+                  ? "bg-selected text-accent"
+                  : "text-fg-muted hover:text-fg hover:bg-surface-2"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
 
+      {activeTab === "overview" && <div>
+      <section className="mb-5 flex flex-wrap items-center justify-between gap-3" aria-label="Security health">
+        <div>
+          <h2 className="font-display text-2xl font-bold">Security health.</h2>
+          <p className="mt-1 text-sm text-fg-muted">Review account protections and inspect your vault locally.</p>
+        </div>
           <div className="flex items-center gap-3">
             <Button
               variant="secondary"
@@ -188,18 +203,15 @@ export default function SecuritySettingsPage() {
               </Button>
             </Link>
           </div>
-        </div>
-
-        {/* Ambient subtle glow */}
-        <div className="absolute top-0 right-0 w-80 h-80 bg-accent/5 rounded-full blur-3xl pointer-events-none" />
-      </div>
+      </section>
 
       {/* ── VERIFIED SECURITY CONTROL CARDS ───────────────────────────────── */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
         {/* Passkeys card */}
         <div
           onClick={() => setActiveTab("passkeys")}
-          className="panel p-4 cursor-pointer hover:border-accent/40 transition-all group bg-surface-2/30"
+          onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setActiveTab("passkeys"); } }}
+          role="button" tabIndex={0} className="panel p-4 cursor-pointer hover:border-accent/40 transition-all group bg-surface-2/30"
         >
           <div className="flex items-center justify-between text-xs text-fg-subtle mb-3">
             <span className="font-mono text-[10px] uppercase tracking-wider">Authentication</span>
@@ -224,7 +236,8 @@ export default function SecuritySettingsPage() {
         {/* MFA / TOTP Card */}
         <div
           onClick={() => setActiveTab("mfa")}
-          className="panel p-4 cursor-pointer hover:border-accent/40 transition-all group bg-surface-2/30"
+          onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setActiveTab("mfa"); } }}
+          role="button" tabIndex={0} className="panel p-4 cursor-pointer hover:border-accent/40 transition-all group bg-surface-2/30"
         >
           <div className="flex items-center justify-between text-xs text-fg-subtle mb-3">
             <span className="font-mono text-[10px] uppercase tracking-wider">Two-Factor</span>
@@ -249,7 +262,8 @@ export default function SecuritySettingsPage() {
         {/* Emergency Recovery Codes */}
         <div
           onClick={() => setActiveTab("recovery")}
-          className="panel p-4 cursor-pointer hover:border-accent/40 transition-all group bg-surface-2/30"
+          onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setActiveTab("recovery"); } }}
+          role="button" tabIndex={0} className="panel p-4 cursor-pointer hover:border-accent/40 transition-all group bg-surface-2/30"
         >
           <div className="flex items-center justify-between text-xs text-fg-subtle mb-3">
             <span className="font-mono text-[10px] uppercase tracking-wider">Account Recovery</span>
@@ -274,7 +288,8 @@ export default function SecuritySettingsPage() {
         {/* Active Sessions */}
         <div
           onClick={() => setActiveTab("sessions")}
-          className="panel p-4 cursor-pointer hover:border-accent/40 transition-all group bg-surface-2/30"
+          onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); setActiveTab("sessions"); } }}
+          role="button" tabIndex={0} className="panel p-4 cursor-pointer hover:border-accent/40 transition-all group bg-surface-2/30"
         >
           <div className="flex items-center justify-between text-xs text-fg-subtle mb-3">
             <span className="font-mono text-[10px] uppercase tracking-wider">Live Devices</span>
@@ -357,55 +372,30 @@ export default function SecuritySettingsPage() {
         )}
       </div>
 
-      {/* ── SECURITY CONFIGURATION TABS & CONTROLS ────────────────────────── */}
-      <div className="panel p-6">
-        {/* Tab Headers */}
-        <div className="flex items-center gap-2 border-b border-line pb-4 mb-6 overflow-x-auto">
-          {[
-            { id: "overview", label: "All Security Controls" },
-            { id: "passkeys", label: "Passkeys & FIDO2" },
-            { id: "mfa", label: "Two-Factor (TOTP)" },
-            { id: "recovery", label: "Emergency Recovery" },
-            { id: "sessions", label: "Active Sessions" },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
-              className={`px-3.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors ${
-                activeTab === tab.id
-                  ? "bg-accent/15 text-accent border border-accent/30 shadow-sm"
-                  : "text-fg-muted hover:text-fg hover:bg-surface-2"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
+      </div>}
         {/* Tab Body */}
         <div className="space-y-8">
-          {(activeTab === "overview" || activeTab === "passkeys") && (
+          {(activeTab === "passkeys") && (
             <div className="pt-2">
               <PasskeySettings />
             </div>
           )}
-          {(activeTab === "overview" || activeTab === "mfa") && (
+          {(activeTab === "mfa") && (
             <div className="pt-2">
               <MfaSettings />
             </div>
           )}
-          {(activeTab === "overview" || activeTab === "recovery") && (
+          {(activeTab === "recovery") && (
             <div className="pt-2">
               <RecoveryCodeSettings />
             </div>
           )}
-          {(activeTab === "overview" || activeTab === "sessions") && (
+          {(activeTab === "sessions") && (
             <div className="pt-2">
               <ActiveSessions />
             </div>
           )}
         </div>
-      </div>
     </AppShell>
   );
 }

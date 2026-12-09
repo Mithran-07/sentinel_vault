@@ -16,16 +16,16 @@ export function OnboardingModal({ onComplete }: { onComplete: () => void }) {
       accent: "text-accent",
     },
     {
-      title: "Client-Side Zero-Knowledge",
+      title: "Encrypted at source. Private by design.",
       eyebrow: "CRYPTOGRAPHIC DESIGN",
       description: "Your Master Key is derived locally in browser memory via Argon2id. Every credential item is encrypted with AES-256-GCM before transport. The database only ever receives opaque ciphertext.",
       icon: KeyRound,
       accent: "text-uv",
     },
     {
-      title: "Security & Threat Posture",
+      title: "Security & threat posture.",
       eyebrow: "CONTINUOUS COMPLIANCE",
-      description: "Audit every access event with immutable hash-chained logs, configure passkeys and TOTP factors, and monitor password reuse locally without telemetry leakage.",
+      description: "Review audit events, configure passkeys and TOTP, and monitor password health in your vault.",
       icon: Activity,
       accent: "text-lime",
     },
@@ -39,23 +39,21 @@ export function OnboardingModal({ onComplete }: { onComplete: () => void }) {
     }
   };
 
-  const StepIcon = steps[step].icon;
-
   return (
     <div
       role="dialog"
       aria-modal="true"
       className="fixed inset-0 z-[100] flex items-center justify-center bg-canvas/85 backdrop-blur-md px-4 animate-fade-in"
     >
-      <div className="w-full max-w-md rounded-2xl border border-line bg-surface p-6 shadow-pop animate-pop-in">
-        <div className="flex flex-col items-center text-center">
+      <div className="interaction-sheet max-w-lg animate-pop-in">
+        <div className="flex min-h-[min(31rem,80dvh)] flex-col items-start p-6 text-left">
           {/* Icon Badge */}
-          <div className="w-14 h-14 rounded-2xl bg-surface-2 border border-line flex items-center justify-center mb-4 shadow-[0_0_24px_-4px_rgb(var(--c-accent)/0.3)]">
-            <StepIcon size={26} className={steps[step].accent} />
+          <div className="mb-5">
+            <img src="/brand/sentinel-mark.svg" alt="" width={36} height={36} />
           </div>
 
           <div className="eyebrow mb-1.5">{steps[step].eyebrow}</div>
-          <h2 className="font-display text-lg font-bold text-fg mb-3">
+          <h2 className="font-display text-3xl font-bold text-fg mb-4">
             {steps[step].title}
           </h2>
           <p className="text-xs text-fg-muted leading-relaxed min-h-[64px] max-w-sm">
@@ -75,10 +73,10 @@ export function OnboardingModal({ onComplete }: { onComplete: () => void }) {
           </div>
 
           {/* Actions */}
-          <div className="w-full flex items-center justify-between pt-2">
+          <div className="mt-auto flex w-full items-center justify-between gap-2 border-t border-line pt-4">
             <button
               onClick={onComplete}
-              className="text-xs text-fg-subtle hover:text-fg transition-colors"
+              className="min-h-11 rounded-btn border border-line px-3 text-sm text-fg hover:bg-surface-2"
             >
               Skip Introduction
             </button>

@@ -1,0 +1,16 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="CV / Brand mark" clip-path="url(#clip0_0_92)">
+<path id="Vector" d="M28.125 0H7.875C3.52576 0 0 3.52576 0 7.875V28.125C0 32.4742 3.52576 36 7.875 36H28.125C32.4742 36 36 32.4742 36 28.125V7.875C36 3.52576 32.4742 0 28.125 0Z" fill="#D64220"/>
+<path id="Vector_2" d="M18 6.1875L28.125 10.125V17.55C28.125 23.5125 23.85 28.35 18 29.925C12.15 28.35 7.875 23.5125 7.875 17.55V10.125L18 6.1875Z" stroke-width="2.025" stroke-linejoin="round" stroke="white"/>
+<g id="Vector_3">
+<path d="M18 12.9375V23.0625ZM12.9375 18H23.0625Z" fill="black"/>
+<path d="M18 12.9375V23.0625M12.9375 18H23.0625" stroke-width="1.8" stroke-linecap="round" stroke="white"/>
+</g>
+<path id="Vector_4" d="M18 20.475C19.3669 20.475 20.475 19.3669 20.475 18C20.475 16.6331 19.3669 15.525 18 15.525C16.6331 15.525 15.525 16.6331 15.525 18C15.525 19.3669 16.6331 20.475 18 20.475Z" fill="white"/>
+</g>
+<defs>
+<clipPath id="clip0_0_92">
+<rect width="36" height="36" fill="white"/>
+</clipPath>
+</defs>
+</svg>

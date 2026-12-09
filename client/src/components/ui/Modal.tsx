@@ -59,11 +59,11 @@ export const Modal = ({
       />
       <div
         ref={modalRef}
-        className={`relative bg-surface border border-line rounded-2xl shadow-pop w-full ${widthClasses[maxWidth]} animate-pop-in overflow-hidden z-10 flex flex-col max-h-[90vh]`}
+        className={`interaction-sheet ${widthClasses[maxWidth]} animate-pop-in`}
       >
-        <div className="flex items-start justify-between px-6 py-5 border-b border-line bg-surface/50">
+        <div className="flex items-start justify-between px-4 sm:px-6 py-4 shrink-0 border-b border-line bg-surface">
           <div>
-            <h2 id="modal-title" className="text-lg font-bold text-fg tracking-tight">
+            <h2 id="modal-title" className="font-display text-2xl font-bold text-fg tracking-tight">
               {title}
             </h2>
             {description && (
@@ -80,7 +80,7 @@ export const Modal = ({
             <X size={18} />
           </button>
         </div>
-        <div className="p-6 overflow-y-auto flex-1">
+        <div className="p-4 sm:p-6 overflow-y-auto flex-1">
           {children}
         </div>
       </div>

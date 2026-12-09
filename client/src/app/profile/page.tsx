@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { api, clearTokens } from "@/lib/api";
 import { useVault } from "@/context/VaultContext";
 import { Button } from "@/components/ui/Button";
+import { ScreenHeading } from "@/components/ScreenHeading";
 import { AppShell } from "@/components/AppShell";
 import { 
   User, 
@@ -75,10 +76,11 @@ export default function ProfilePage() {
   }
 
   return (
-    <AppShell pageTitle="Profile & Cryptographic Identity">
+    <AppShell pageTitle="Profile">
+      <ScreenHeading title="Profile." description="Review your account, devices and security settings." />
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Profile Identity Card */}
-        <div className="panel p-6 sm:p-8 bg-gradient-to-r from-surface-2/60 via-surface to-surface-2/40 border-line relative overflow-hidden flex flex-col sm:flex-row items-center sm:items-start gap-6">
+        <div className="panel p-6 sm:p-8 bg-surface border-line relative overflow-hidden flex flex-col sm:flex-row items-center sm:items-start gap-6">
           <div className="w-20 h-20 rounded-2xl bg-surface-2 border border-accent/40 text-accent flex items-center justify-center font-display text-2xl font-bold shrink-0 shadow-[0_0_25px_-5px_rgb(var(--c-accent)/0.35)]">
             {email ? email.substring(0, 2).toUpperCase() : "SV"}
           </div>

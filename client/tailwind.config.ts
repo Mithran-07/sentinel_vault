@@ -1,7 +1,7 @@
 import type { Config } from "tailwindcss";
 
 /**
- * Sentinel Precision — Design System Tokens
+ * Chalk & Vermilion V2 — Design System Tokens
  * All tokens map to RGB CSS variables in globals.css, allowing seamless
  * dark / light switching and full Tailwind opacity modifier support (e.g. `bg-accent/10`).
  */
@@ -15,6 +15,11 @@ const config: Config = {
       colors: {
         // ── Semantic Neutral Scale ────────────────────────────────────────
         canvas: v("canvas"),
+        brand: v("brand"),
+        action: v("action"),
+        "action-hover": v("action-hover"),
+        selected: v("selected"),
+        navigation: v("navigation"),
         surface: v("surface"),
         "surface-2": v("surface-2"),
         "surface-3": v("surface-3"),

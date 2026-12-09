@@ -126,16 +126,16 @@ export function PasskeySettings() {
   }
 
   return (
-    <div className="space-y-6 border-b border-border/50 pb-8">
+    <div className="space-y-6 border-b border-line/50 pb-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <h2 className="text-lg font-bold text-foreground">Passkeys & Hardware Keys</h2>
+            <h2 className="text-lg font-bold text-fg">Passkeys & Hardware Keys</h2>
             <Badge className="bg-accent/10 text-accent border-accent/20 hover:bg-accent/10 uppercase tracking-wide">
               WebAuthn / FIDO2
             </Badge>
           </div>
-          <p className="text-xs text-foreground/50 mt-1">
+          <p className="text-xs text-fg/50 mt-1">
             Log in passwordlessly or with phishing-resistant hardware security keys (Touch ID, Face ID, YubiKey).
           </p>
         </div>
@@ -168,32 +168,32 @@ export function PasskeySettings() {
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center h-24 text-foreground/50">
+        <div className="flex items-center justify-center h-24 text-fg/50">
           <svg className="animate-spin h-5 w-5 text-accent" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
         </div>
       ) : passkeys.length === 0 ? (
-        <div className="p-6 rounded-xl border border-dashed border-border text-center bg-surface/30 space-y-2">
-          <p className="text-sm font-medium text-foreground/70">No passkeys registered yet</p>
-          <p className="text-xs text-foreground/40 max-w-sm mx-auto">
+        <div className="p-6 rounded-xl border border-dashed border-line text-center bg-surface/30 space-y-2">
+          <p className="text-sm font-medium text-fg/70">No passkeys registered yet</p>
+          <p className="text-xs text-fg/40 max-w-sm mx-auto">
             Add your device's Touch ID, Face ID, or a USB security key for fast, hardware-secured authentication.
           </p>
         </div>
       ) : (
         <div className="grid gap-3">
           {passkeys.map((pk) => (
-            <div key={pk.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 rounded-xl border border-border bg-surface">
+            <div key={pk.id} className="flex flex-col sm:flex-row sm:items-center justify-between p-4 rounded-xl border border-line bg-surface">
               <div className="flex items-center gap-4 mb-3 sm:mb-0">
-                <div className="w-10 h-10 rounded-lg bg-background border border-border flex items-center justify-center text-lg shrink-0">
+                <div className="w-10 h-10 rounded-lg bg-canvas border border-line flex items-center justify-center text-lg shrink-0">
                   🔑
                 </div>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2 mb-1">
-                    <span className="font-medium text-foreground text-sm">{pk.name || "Passkey"}</span>
+                    <span className="font-medium text-fg text-sm">{pk.name || "Passkey"}</span>
                     <Badge variant="outline" className="text-[10px] uppercase font-mono px-1.5 py-0">
                       {pk.deviceType || "Passkey"}
                     </Badge>
                   </div>
-                  <p className="text-xs text-foreground/50 mt-0.5">
+                  <p className="text-xs text-fg/50 mt-0.5">
                     Added: {new Date(pk.createdAt).toLocaleDateString()} · Last used: {pk.lastUsedAt ? new Date(pk.lastUsedAt).toLocaleString() : "Never"}
                   </p>
                 </div>
@@ -228,15 +228,15 @@ export function PasskeySettings() {
       {/* Rename Modal */}
       {editingPasskey && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-sm bg-surface border border-border rounded-2xl p-6 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between border-b border-border/50 pb-3">
-              <h3 className="text-sm font-bold text-foreground">Rename Passkey</h3>
-              <button onClick={() => setEditingPasskey(null)} className="text-foreground/40 hover:text-foreground transition-colors">✕</button>
+          <div className="w-full max-w-sm bg-surface border border-line rounded-2xl p-6 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-line/50 pb-3">
+              <h3 className="text-sm font-bold text-fg">Rename Passkey</h3>
+              <button onClick={() => setEditingPasskey(null)} className="text-fg/40 hover:text-fg transition-colors">✕</button>
             </div>
 
             <form onSubmit={handleRenameSubmit} className="space-y-4">
               <div className="space-y-1">
-                <label className="text-xs font-medium text-foreground/80">Friendly Name:</label>
+                <label className="text-xs font-medium text-fg/80">Friendly Name:</label>
                 <Input
                   required
                   value={newName}

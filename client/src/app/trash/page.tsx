@@ -6,6 +6,7 @@ import { useVault } from "@/context/VaultContext";
 import { decryptItem } from "@/lib/crypto";
 import { api } from "@/lib/api";
 import { ItemPayload, TYPE_LABELS, ItemType } from "@/components/ItemModal";
+import { ScreenHeading } from "@/components/ScreenHeading";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -125,15 +126,16 @@ export default function TrashPage() {
   }
 
   return (
-    <AppShell pageTitle="Trash & Recovery">
+    <AppShell pageTitle="Trash">
+      <ScreenHeading title="Trash." description="Restore deleted credentials or permanently remove them." />
       <div className="max-w-5xl mx-auto">
         {/* Retention Policy Banner */}
-        <div className="p-4 rounded-xl border border-line bg-surface-2/40 mb-6 flex items-start gap-3">
+        <div className="p-4 rounded-xl border border-line bg-selected mb-6 flex items-start gap-3">
           <Info className="text-accent mt-0.5 shrink-0" size={18} />
           <div className="text-xs leading-relaxed">
-            <span className="font-semibold text-fg">Soft-Delete Retention Policy: </span>
+            <span className="font-semibold text-fg">Permanent deletion cannot be undone. </span>
             <span className="text-fg-muted">
-              Items remain in the trash encrypted with your vault key until permanently purged or restored. Server operators cannot read or reconstruct item contents even in deleted states.
+              Trashed items remain encrypted until restored or permanently removed.
             </span>
           </div>
         </div>
@@ -157,10 +159,10 @@ export default function TrashPage() {
           </div>
         ) : (
           <div className="panel overflow-hidden">
-            <div className="grid grid-cols-12 gap-4 px-6 py-3.5 bg-surface-2/50 border-b border-line text-[11px] font-mono uppercase tracking-wider text-fg-subtle">
-              <div className="col-span-6 sm:col-span-5">Deleted Credential</div>
+            <div className="hidden sm:grid grid-cols-12 gap-4 px-6 py-3.5 bg-surface-2/50 border-b border-line text-[11px] font-mono uppercase tracking-wider text-fg-subtle">
+              <div className="col-span-1 sm:col-span-5">Deleted Credential</div>
               <div className="col-span-3 hidden sm:block">Date Trashed</div>
-              <div className="col-span-6 sm:col-span-4 text-right">Actions</div>
+              <div className="col-span-1 sm:col-span-4 text-right">Actions</div>
             </div>
 
             <div className="divide-y divide-line text-xs">
@@ -175,9 +177,9 @@ export default function TrashPage() {
                 return (
                   <div
                     key={item.id}
-                    className="grid grid-cols-12 gap-4 px-6 py-4 items-center hover:bg-surface-2/40 transition-colors"
+                    className="grid grid-cols-1 sm:grid-cols-12 gap-3 px-4 sm:px-6 py-4 items-center hover:bg-surface-2/40 transition-colors"
                   >
-                    <div className="col-span-6 sm:col-span-5 flex items-center gap-3 min-w-0">
+                    <div className="col-span-1 sm:col-span-5 flex items-center gap-3 min-w-0">
                       <div className="w-8 h-8 rounded-lg bg-surface-2 border border-line flex items-center justify-center shrink-0 text-fg-subtle">
                         <Icon size={16} />
                       </div>
@@ -195,7 +197,7 @@ export default function TrashPage() {
                       {deletedDate}
                     </div>
 
-                    <div className="col-span-6 sm:col-span-4 flex justify-end items-center gap-2">
+                    <div className="col-span-1 sm:col-span-4 flex justify-end items-center gap-2">
                       <Button
                         variant="secondary"
                         size="sm"

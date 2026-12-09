@@ -165,7 +165,7 @@ export function CommandPalette({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-[100] flex items-start justify-center pt-20 p-4 bg-canvas/80 backdrop-blur-md animate-fade-in"
+      className="fixed inset-0 z-[100] flex items-start justify-center pt-6 sm:pt-20 p-3 bg-canvas/80 backdrop-blur-md animate-fade-in"
     >
       <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
       <div className="relative bg-surface border border-line rounded-2xl shadow-pop w-full max-w-xl overflow-hidden z-10 flex flex-col animate-pop-in">

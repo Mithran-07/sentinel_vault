@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { ItemModal, ItemPayload, TYPE_LABELS, ItemType } from "@/components/ItemModal";
 import { OnboardingModal } from "@/components/OnboardingModal";
 import { ShareModal } from "@/components/ShareModal";
+import { CredentialFields } from "@/components/CredentialFields";
 import { AppShell } from "@/components/AppShell";
 import { 
   Search, 
@@ -76,6 +77,7 @@ export default function VaultPage() {
   const [editing, setEditing] = useState<DecryptedItem | null>(null);
   const [sharing, setSharing] = useState<DecryptedItem | null>(null);
   const [selectedItem, setSelectedItem] = useState<DecryptedItem | null>(null);
+  const [inlineInspector, setInlineInspector] = useState(false);
   const [query, setQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string>("ALL");
   const [sortBy, setSortBy] = useState<"updated" | "name">("updated");
@@ -86,6 +88,14 @@ export default function VaultPage() {
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [menuOpenId, setMenuOpenId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const media = window.matchMedia("(min-width: 1280px)");
+    const sync = () => setInlineInspector(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
 
   useEffect(() => {
     if (!vaultKey) {
@@ -241,6 +251,7 @@ export default function VaultPage() {
     { id: "LOGIN", label: "Logins", count: items.filter((i) => i.data.type === "LOGIN").length },
     { id: "SECURE_NOTE", label: "Secure Notes", count: items.filter((i) => i.data.type === "SECURE_NOTE").length },
     { id: "CARD", label: "Cards", count: items.filter((i) => i.data.type === "CARD").length },
+    { id: "IDENTITY", label: "Identities", count: items.filter((i) => i.data.type === "IDENTITY").length },
     { id: "SSH_KEY", label: "SSH Keys", count: items.filter((i) => i.data.type === "SSH_KEY").length },
     { id: "API_CREDENTIAL", label: "API Keys", count: items.filter((i) => i.data.type === "API_CREDENTIAL").length },
   ];
@@ -274,6 +285,10 @@ export default function VaultPage() {
         if (item) setSelectedItem(item);
       }}
     >
+      <div className="mb-5">
+        <h1 className="font-display text-4xl font-bold">Your vault.</h1>
+        <p className="mt-1.5 text-base text-fg-muted">Organize and access your encrypted credentials.</p>
+      </div>
       {/* ── WORKSPACE TOOLBAR: CATEGORIES & QUICK FILTER ───────────────────── */}
       <div className="flex flex-col md:flex-row gap-3 items-stretch md:items-center justify-between mb-4">
         {/* Category Filter Pills */}
@@ -310,11 +325,13 @@ export default function VaultPage() {
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Filter credentials..."
+              aria-label="Search credentials"
+              placeholder="Search credentials…"
               className="field pl-8 pr-7 text-xs h-8 bg-surface-2/70"
             />
             {query && (
               <button
+                aria-label="Clear credential search"
                 onClick={() => setQuery("")}
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-fg-subtle hover:text-fg text-xs"
               >
@@ -324,6 +341,7 @@ export default function VaultPage() {
           </div>
 
           <select
+            aria-label="Sort credentials"
             value={sortBy}
             onChange={(e) => setSortBy(e.target.value as any)}
             className="field h-8 py-0.5 px-2 text-xs w-auto bg-surface-2/70 cursor-pointer text-fg-muted"
@@ -334,6 +352,8 @@ export default function VaultPage() {
         </div>
       </div>
 
+      <div className={selectedItem && inlineInspector ? "grid grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] items-start gap-4" : ""}>
+      <div className="min-w-0">
       {/* ── CREDENTIAL CONTENT GRID / TABLE ───────────────────────────────── */}
       {loading ? (
         <div className="panel p-6 space-y-3">
@@ -395,9 +415,9 @@ export default function VaultPage() {
               <thead>
                 <tr className="border-b border-line bg-surface-2/40 text-[11px] font-mono uppercase tracking-wider text-fg-subtle">
                   <th className="py-3 px-4 sm:px-6">Credential</th>
-                  <th className="py-3 px-4 hidden sm:table-cell">Account / Username</th>
-                  <th className="py-3 px-4 hidden md:table-cell">Category</th>
-                  <th className="py-3 px-4 hidden lg:table-cell">Updated</th>
+                  <th className={selectedItem && inlineInspector ? "hidden" : "py-3 px-4 hidden sm:table-cell"}>Account / Username</th>
+                  <th className={selectedItem && inlineInspector ? "hidden" : "py-3 px-4 hidden md:table-cell"}>Category</th>
+                  <th className={selectedItem && inlineInspector ? "hidden" : "py-3 px-4 hidden lg:table-cell"}>Updated</th>
                   <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
@@ -425,7 +445,7 @@ export default function VaultPage() {
                     <tr
                       key={item.id}
                       onClick={() => setSelectedItem(item)}
-                      className="hover:bg-surface-2/50 transition-colors group cursor-pointer"
+                      className={`hover:bg-surface-2 transition-colors group cursor-pointer ${selectedItem?.id === item.id ? "bg-selected" : ""}`}
                     >
                       {/* Name & Icon */}
                       <td className="py-3 px-4 sm:px-6">
@@ -435,7 +455,7 @@ export default function VaultPage() {
                           </div>
                           <div className="min-w-0">
                             <div className="font-semibold text-fg truncate text-xs flex items-center gap-1.5">
-                              <span>{item.data.name}</span>
+                              <button type="button" onClick={() => setSelectedItem(item)} className="truncate text-left hover:underline">{item.data.name}</button>
                               {"url" in item.data && item.data.url && (
                                 <span className="text-[10px] font-mono text-fg-subtle hidden xl:inline truncate max-w-[120px]">
                                   ({item.data.url.replace(/^https?:\/\//, "")})
@@ -450,21 +470,21 @@ export default function VaultPage() {
                       </td>
 
                       {/* Username */}
-                      <td className="py-3 px-4 hidden sm:table-cell">
+                      <td className={selectedItem && inlineInspector ? "hidden" : "py-3 px-4 hidden sm:table-cell"}>
                         <span className="font-mono text-fg-muted truncate max-w-[180px] block">
                           {usernameText}
                         </span>
                       </td>
 
                       {/* Category Badge */}
-                      <td className="py-3 px-4 hidden md:table-cell">
+                      <td className={selectedItem && inlineInspector ? "hidden" : "py-3 px-4 hidden md:table-cell"}>
                         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-mono uppercase bg-surface-2 text-fg-subtle border border-line">
                           {TYPE_LABELS[item.data.type as ItemType]}
                         </span>
                       </td>
 
                       {/* Updated Date */}
-                      <td className="py-3 px-4 hidden lg:table-cell text-fg-subtle font-mono text-[11px]">
+                      <td className={selectedItem && inlineInspector ? "hidden" : "py-3 px-4 hidden lg:table-cell text-fg-subtle font-mono text-[11px]"}>
                         {updatedDate}
                       </td>
 
@@ -526,16 +546,21 @@ export default function VaultPage() {
         </div>
       )}
 
+      </div>
+
       {/* ── CREDENTIAL DETAIL SIDE PANEL / MODAL ──────────────────────────── */}
       {selectedItem && (
         <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center sm:justify-end bg-canvas/75 backdrop-blur-sm animate-fade-in"
+          role={inlineInspector ? "region" : "dialog"}
+          aria-modal={inlineInspector ? undefined : true}
+          aria-label="Credential details"
+          className={inlineInspector ? "min-w-0" : "fixed inset-0 z-50 flex items-center justify-center sm:justify-end bg-canvas/75 backdrop-blur-sm animate-fade-in"}
         >
-          <div className="fixed inset-0" onClick={() => setSelectedItem(null)} />
+          {!inlineInspector && <div className="fixed inset-0" onClick={() => setSelectedItem(null)} />}
           <div
-            className="relative w-full max-w-lg h-full sm:h-auto sm:max-h-[92vh] bg-surface border-l sm:border sm:rounded-2xl border-line shadow-pop p-6 flex flex-col z-10 overflow-y-auto animate-slide-in-right sm:m-4"
+            className={inlineInspector
+              ? "panel flex min-w-0 flex-col p-5"
+              : "relative w-full max-w-lg h-full sm:h-auto sm:max-h-[92vh] bg-surface border-l sm:border sm:rounded-2xl border-line p-6 flex flex-col z-10 overflow-y-auto animate-slide-in-right sm:m-4"}
             onClick={(e) => e.stopPropagation()}
           >
             {/* Detail Header */}
@@ -652,6 +677,9 @@ export default function VaultPage() {
                 </div>
               )}
 
+              <CredentialFields key={selectedItem.id} data={selectedItem.data}
+                onCopy={(value, label) => handleCopy(selectedItem.id, value, label)} />
+
               {"notes" in selectedItem.data && selectedItem.data.notes && (
                 <div className="p-3 rounded-xl bg-surface-2/40 border border-line">
                   <div className="text-[11px] text-fg-subtle font-mono mb-1">ADDITIONAL NOTES</div>
@@ -663,7 +691,7 @@ export default function VaultPage() {
             </div>
 
             {/* Detail Actions */}
-            <div className="pt-4 border-t border-line flex items-center justify-between">
+            <div className="pt-4 border-t border-line flex flex-wrap items-center justify-between gap-2">
               <Button
                 variant="dangerGhost"
                 size="sm"
@@ -699,6 +727,8 @@ export default function VaultPage() {
           </div>
         </div>
       )}
+
+      </div>
 
       {/* ── MODALS ────────────────────────────────────────────────────────── */}
       {modalOpen && (

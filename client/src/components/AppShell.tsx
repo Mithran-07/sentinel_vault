@@ -3,6 +3,8 @@
 import React, { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import Link from "next/link";
+import { WalletSwitcher } from "@/components/WalletSwitcher";
+import { Modal } from "@/components/ui/Modal";
 import { useVault } from "@/context/VaultContext";
 import { 
   Shield, 
@@ -47,7 +49,7 @@ export function AppShell({
 }: AppShellProps) {
   const router = useRouter();
   const pathname = usePathname();
-  const { vaultKey, email, clearSession, wallets, activeWalletId, selectWallet } = useVault();
+  const { vaultKey, email, clearSession, wallets, activeWalletId } = useVault();
   const [isWalletDropdownOpen, setWalletDropdownOpen] = useState(false);
   const [isMobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isCmdPaletteOpen, setCmdPaletteOpen] = useState(false);
@@ -124,27 +126,17 @@ export function AppShell({
   return (
     <div className="flex w-full min-h-screen bg-canvas text-fg selection:bg-accent/20 selection:text-accent">
       {/* ── DESKTOP SIDEBAR ──────────────────────────────────────────────── */}
-      <aside className="hidden md:flex fixed left-0 top-0 bottom-0 w-[260px] bg-surface/80 backdrop-blur-xl border-r border-line flex-col p-5 z-40">
-        {/* Brand / Logo */}
-        <Link href="/vault" className="flex items-center gap-3 group px-1 pt-1">
-          <div className="w-9 h-9 rounded-xl bg-surface-2 border border-accent/40 text-accent flex items-center justify-center shadow-[0_0_15px_-3px_rgb(var(--c-accent)/0.35)] group-hover:border-accent transition-all">
-            <Shield size={20} className="fill-accent/20" />
-          </div>
-          <div className="flex flex-col">
-            <span className="font-display text-[16px] font-bold tracking-tight text-fg group-hover:text-accent transition-colors">
-              SENTINEL<span className="text-accent font-medium ml-1">VAULT</span>
-            </span>
-            <div className="flex items-center gap-1.5 text-[10px] font-mono tracking-wider text-accent uppercase">
-              <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
-              Zero-Knowledge
-            </div>
-          </div>
+      <aside className="workspace-navigation hidden md:flex fixed left-0 top-0 bottom-0 w-[240px] flex-col overflow-y-auto p-4 z-40">
+        <Link href="/vault" className="flex items-center gap-2.5 px-1 pt-1 font-display text-lg font-bold">
+          <img src="/brand/sentinel-mark.svg" alt="" width={36} height={36} />
+          Sentinel Vault
         </Link>
 
         {/* Wallet Switcher dropdown */}
         <div className="mt-6 relative">
           <button
-            onClick={() => setWalletDropdownOpen(!isWalletDropdownOpen)}
+            aria-label="Manage wallets"
+            onClick={() => setWalletDropdownOpen(true)}
             className="w-full bg-surface-2/60 border border-line rounded-xl px-3 py-2.5 flex justify-between items-center hover:border-line-strong hover:bg-surface-3 transition-all text-left"
           >
             <div className="flex items-center gap-2.5 min-w-0">
@@ -163,38 +155,6 @@ export function AppShell({
             <ChevronDown size={14} className="text-fg-subtle shrink-0 ml-1" />
           </button>
 
-          {isWalletDropdownOpen && (
-            <>
-              <div className="fixed inset-0 z-40" onClick={() => setWalletDropdownOpen(false)} />
-              <div className="absolute top-full left-0 right-0 mt-2 z-50 bg-surface border border-line rounded-xl shadow-pop p-1.5 animate-pop-in">
-                <div className="px-2 py-1 text-[10px] font-mono text-fg-subtle uppercase tracking-wider">
-                  Select Wallet
-                </div>
-                {wallets.map((w) => (
-                  <button
-                    key={w.id}
-                    onClick={() => {
-                      selectWallet(w.id);
-                      setWalletDropdownOpen(false);
-                    }}
-                    className={`w-full text-left px-2.5 py-2 rounded-lg flex items-center justify-between transition-colors ${
-                      w.id === activeWalletId
-                        ? "bg-accent/15 text-accent font-medium"
-                        : "text-fg hover:bg-surface-2"
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 truncate">
-                      <span className="text-xs truncate">{w.name}</span>
-                      <span className="px-1.5 py-0.2 text-[9px] font-mono rounded bg-surface-2 text-fg-subtle uppercase border border-line">
-                        {w.type}
-                      </span>
-                    </div>
-                    {w.id === activeWalletId && <Check size={14} className="text-accent shrink-0" />}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
         </div>
 
         {/* Primary Navigation */}
@@ -209,9 +169,10 @@ export function AppShell({
               <Link
                 key={link.path}
                 href={link.path}
+                aria-current={isActive ? "page" : undefined}
                 className={`relative flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-all group ${
                   isActive
-                    ? "bg-surface-2 text-accent border border-accent/25 shadow-[0_0_15px_-4px_rgb(var(--c-accent)/0.25)]"
+                    ? "bg-action text-on-accent border border-action"
                     : "text-fg-muted hover:bg-surface-2/60 hover:text-fg"
                 }`}
               >
@@ -219,7 +180,7 @@ export function AppShell({
                   <Icon
                     size={16}
                     className={`transition-colors ${
-                      isActive ? "text-accent" : "text-fg-subtle group-hover:text-fg"
+                      isActive ? "text-on-accent" : "text-fg-subtle group-hover:text-fg"
                     }`}
                   />
                   <span>{link.name}</span>
@@ -297,6 +258,10 @@ export function AppShell({
               </button>
             </div>
 
+            <button type="button" className="mt-4 min-h-11 rounded-btn border border-line bg-surface-2 px-3 text-left text-sm font-semibold"
+              onClick={() => { setMobileMenuOpen(false); setWalletDropdownOpen(true); }}>
+              {activeWallet?.name || "Wallets"}
+            </button>
             <nav className="mt-4 flex-1 flex flex-col gap-1.5 overflow-y-auto">
               {navLinks.map((link) => {
                 const isActive = pathname === link.path;
@@ -305,6 +270,7 @@ export function AppShell({
                   <Link
                     key={link.path}
                     href={link.path}
+                aria-current={isActive ? "page" : undefined}
                     onClick={() => setMobileMenuOpen(false)}
                     className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-medium transition-colors ${
                       isActive
@@ -343,11 +309,11 @@ export function AppShell({
       )}
 
       {/* ── MAIN CONTENT AREA ───────────────────────────────────────────── */}
-      <div className="flex-1 md:ml-[260px] flex flex-col min-h-screen">
+      <div className="flex-1 min-w-0 md:ml-[240px] flex flex-col min-h-screen">
         {/* Sticky Header */}
-        <header className="sticky top-0 z-30 h-16 px-4 md:px-8 bg-surface/75 backdrop-blur-xl border-b border-line flex items-center justify-between shrink-0">
+        <header className="sticky top-0 z-30 min-h-16 px-2.5 sm:px-4 md:px-8 bg-surface/75 backdrop-blur-xl border-b border-line flex items-center justify-between shrink-0">
           {/* Mobile hamburger & Title */}
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
             <button
               onClick={() => setMobileMenuOpen(true)}
               aria-label="Open mobile navigation menu"
@@ -356,9 +322,9 @@ export function AppShell({
               <Menu size={18} />
             </button>
             <div>
-              <h1 className="font-display text-base md:text-lg font-bold text-fg leading-none tracking-tight">
+              <p className="font-display break-words text-sm md:text-lg font-bold text-fg leading-tight tracking-tight">
                 {pageTitle}
-              </h1>
+              </p>
               <div className="text-[11px] text-fg-subtle font-mono mt-1 hidden sm:block">
                 <span>Wallet: </span>
                 <span className="text-accent">{activeWallet?.name || "Main Vault"}</span>
@@ -369,7 +335,7 @@ export function AppShell({
           </div>
 
           {/* Header Actions & Quick Search */}
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
             {/* Global search / Cmd+K pill button */}
             <button
               onClick={() => setCmdPaletteOpen(true)}
@@ -395,10 +361,24 @@ export function AppShell({
         </header>
 
         {/* Content Body */}
-        <main className="flex-1 p-4 md:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 p-4 pb-24 md:p-8 max-w-7xl w-full mx-auto">
           {children}
         </main>
       </div>
+
+      <Modal title="Wallets" description="Switch context or manage your wallets."
+        isOpen={isWalletDropdownOpen} onClose={() => setWalletDropdownOpen(false)}>
+        <WalletSwitcher onSelect={() => setWalletDropdownOpen(false)} />
+      </Modal>
+      <nav aria-label="Mobile workspace" className="mobile-actions fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-line bg-surface pt-1 md:hidden">
+        {navLinks.filter(link => ["/vault", "/settings/security", "/audit"].includes(link.path)).map(link => (
+          <Link key={link.path} href={link.path} aria-current={pathname === link.path ? "page" : undefined}
+            className={`grid min-h-11 place-items-center rounded-btn px-1 text-xs font-medium ${pathname === link.path ? "bg-selected text-accent" : "text-fg-muted"}`}>
+            {link.path === "/vault" ? "Vault" : link.path === "/audit" ? "Audit" : "Security"}
+          </Link>
+        ))}
+        <button type="button" className="min-h-11 text-xs font-medium text-fg-muted" onClick={() => setMobileMenuOpen(true)}>More</button>
+      </nav>
 
       {/* Global Command Palette */}
       <CommandPalette

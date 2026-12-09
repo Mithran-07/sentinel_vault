@@ -40,40 +40,22 @@ export default function EnterpriseLoginPage() {
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-canvas px-4 py-12 relative overflow-hidden">
-      {/* Background cyber grid */}
-      <div className="absolute inset-0 grid-bg opacity-40 pointer-events-none" />
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-accent/5 rounded-full blur-3xl pointer-events-none" />
-
-      <div className="w-full max-w-sm relative z-10">
-        <div className="text-center mb-6">
-          <Link
-            href="/"
-            className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-surface-2 border border-accent/40 text-accent mb-4 shadow-[0_0_20px_-3px_rgb(var(--c-accent)/0.35)]"
-          >
-            <Building2 className="w-6 h-6" />
-          </Link>
-          <div className="eyebrow mb-1">ENTERPRISE FEDERATION</div>
-          <h1 className="font-display text-2xl font-bold tracking-tight text-fg">
-            Corporate Single Sign-On
-          </h1>
-          <p className="mt-1.5 text-xs text-fg-muted">
-            Authenticate via your organization&apos;s identity provider (Okta, Entra ID, Google)
-          </p>
-        </div>
-
-        <form onSubmit={onSubmit} className="panel p-6 sm:p-7 space-y-4 shadow-pop bg-surface">
+    <main className="flex min-h-dvh flex-col bg-canvas p-4 sm:p-8">
+      <Link href="/" className="auth-brand text-fg">
+        <img src="/brand/sentinel-mark.svg" width={36} height={36} alt="" />
+        Sentinel Vault
+      </Link>
+      <div className="auth-main grow py-8">
+        <form onSubmit={onSubmit} className="auth-card space-y-5">
           <div>
-            <label className="label">Work Email Address *</label>
-            <input
-              required
-              type="email"
-              value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)}
-              placeholder="employee@company.com"
-              className="field"
-              disabled={busy}
-            />
+            <h1>Enterprise sign-in.</h1>
+            <p>Use your organization email to continue.</p>
+          </div>
+          <div>
+            <label className="label" htmlFor="sso-email">Work email</label>
+            <input id="sso-email" required type="email" autoComplete="email"
+              value={identifier} onChange={(e) => setIdentifier(e.target.value)}
+              placeholder="employee@company.com" className="field min-h-12" disabled={busy} />
           </div>
 
           {error && (
@@ -88,20 +70,8 @@ export default function EnterpriseLoginPage() {
             {!busy && <ArrowRight size={16} className="ml-1.5" />}
           </Button>
 
-          <div className="relative py-2">
-            <div className="absolute inset-0 flex items-center">
-              <span className="w-full border-t border-line" />
-            </div>
-            <div className="relative flex justify-center text-[10px] uppercase font-mono">
-              <span className="bg-surface px-2 text-fg-subtle">Or</span>
-            </div>
-          </div>
-
-          <Link href="/login" className="block">
-            <Button variant="ghost" className="w-full">
-              <ArrowLeft size={14} className="mr-1.5" />
-              <span>Back to Master Password Login</span>
-            </Button>
+          <Link href="/login" className="flex min-h-11 items-center justify-center rounded-btn border border-line px-3 text-sm font-semibold hover:bg-surface-2">
+            Back to personal sign-in
           </Link>
         </form>
       </div>

@@ -17,6 +17,7 @@ import {
   Calendar,
   Layers
 } from "lucide-react";
+import { ScreenHeading } from "@/components/ScreenHeading";
 import { AppShell } from "@/components/AppShell";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -120,7 +121,8 @@ export default function AuditPage() {
   );
 
   return (
-    <AppShell pageTitle="Audit & Integrity Ledger" headerActions={headerActions}>
+    <AppShell pageTitle="Audit log">
+      <ScreenHeading title="Audit log." description="Review recorded security events and verify the chain." action={headerActions} />
       <div className="max-w-6xl mx-auto">
         {/* Verification Banner */}
         {chainValid !== null && (

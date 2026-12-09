@@ -51,7 +51,7 @@ export default function RegisterPage() {
       case 3:
         return { label: "Good — add special symbols", color: "bg-accent", text: "text-accent" };
       case 4:
-        return { label: "Strong — high entropy", color: "bg-emerald-500", text: "text-emerald-400" };
+        return { label: "Strong — high entropy", color: "bg-emerald-500", text: "text-success" };
       default:
         return { label: "", color: "bg-surface-3", text: "text-fg-subtle" };
     }
@@ -118,39 +118,23 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="bg-canvas text-fg min-h-screen flex flex-col relative overflow-x-hidden selection:bg-accent/20">
-      {/* Background Atmosphere */}
-      <div className="absolute inset-0 subtle-grid opacity-50 pointer-events-none" />
-
-      {/* Top Header */}
-      <header className="w-full max-w-6xl mx-auto px-6 py-6 flex items-center justify-between relative z-10">
-        <Link href="/" className="flex items-center gap-2.5 text-fg hover:opacity-90 transition-opacity">
-          <div className="w-8 h-8 rounded-lg bg-surface-2 border border-line flex items-center justify-center text-accent shadow-xs">
-            <Shield size={17} className="fill-accent/20" />
-          </div>
-          <span className="font-display font-bold text-sm tracking-tight">Sentinel Vault</span>
+    <div className="auth-layout">
+      <aside className="auth-editorial">
+        <Link href="/" className="auth-brand">
+          <img src="/brand/sentinel-mark.svg" width={36} height={36} alt="" />
+          Sentinel Vault
         </Link>
-        <div className="flex items-center gap-2.5 text-2xs text-fg-muted font-mono">
-          <span>Already registered?</span>
-          <Link href="/login">
-            <Button variant="secondary" size="xs">
-              Sign In
-            </Button>
-          </Link>
+        <div className="hidden lg:block">
+          <h2>Make privacy personal.</h2>
+          <div className="my-6 h-1.5 w-28 bg-brand" aria-hidden="true" />
+          <p>Your master password is yours.<br />Choose a strong password and keep it safe.</p>
         </div>
-      </header>
-
-      {/* Main Registration Card */}
-      <main className="flex-1 flex items-center justify-center p-4 relative z-10 my-auto">
-        <div className="w-full max-w-[420px] bg-surface rounded-xl border border-line shadow-popover p-7 flex flex-col">
-          
-          {/* Card Header */}
-          <div className="text-center mb-6">
-            <div className="w-10 h-10 rounded-xl bg-surface-2 border border-line flex items-center justify-center mx-auto mb-3 text-accent shadow-xs">
-              <ShieldCheck size={18} />
-            </div>
-            <h1 className="text-xl font-bold font-display text-fg tracking-tight">Create Zero-Knowledge Vault</h1>
-            <p className="text-2xs text-fg-muted mt-1 font-mono">Client-side Argon2id key generation</p>
+      </aside>
+      <main className="auth-main">
+        <div className="auth-card">
+          <div className="mb-6">
+            <h1>Create your vault.</h1>
+            <p>Set up your private workspace.</p>
           </div>
 
           {/* Error Banner */}
@@ -256,7 +240,7 @@ export default function RegisterPage() {
               {confirm.length > 0 && (
                 <div className="text-[10px] font-mono flex items-center gap-1 mt-1.5">
                   {password === confirm ? (
-                    <span className="text-emerald-400 flex items-center gap-1">
+                    <span className="text-success flex items-center gap-1">
                       <CheckCircle2 size={12} /> Passwords match
                     </span>
                   ) : (
@@ -270,12 +254,12 @@ export default function RegisterPage() {
               <Button
                 type="submit"
                 variant="primary"
-                className="w-full h-9 text-xs font-medium"
+                className="w-full min-h-12 text-sm font-semibold"
                 isLoading={busy}
               >
                 {!busy && (
                   <>
-                    <span>Initialize Vault</span>
+                    <span>Create vault</span>
                     <ArrowRight size={14} className="ml-1.5" />
                   </>
                 )}
@@ -289,20 +273,14 @@ export default function RegisterPage() {
             </div>
           </form>
 
-          {/* Cryptographic Zero-Knowledge Notice */}
-          <div className="mt-5 pt-3.5 border-t border-line flex items-start gap-2 text-[10px] text-fg-subtle leading-relaxed font-mono">
-            <Lock size={12} className="text-accent shrink-0 mt-0.5" />
-            <p>
-              <strong className="text-fg-muted">Irreversible Privacy:</strong> We store zero plaintext credentials. Your master password cannot be reset or retrieved by server operators.
-            </p>
-          </div>
+          <p className="mt-5 rounded-md bg-selected p-3 text-sm text-fg">
+            Keep your master password safe. The server cannot retrieve or reset it.
+          </p>
+          <p className="mt-4 text-sm text-fg-muted">
+            Already registered? <Link href="/login" className="font-semibold text-accent underline">Sign in</Link>
+          </p>
         </div>
       </main>
-
-      {/* Footer */}
-      <footer className="py-6 text-center text-2xs font-mono text-fg-subtle relative z-10">
-        <p>AES-256-GCM Envelope Encryption &bull; SHA-256 Tamper-Evident Ledger</p>
-      </footer>
     </div>
   );
 }

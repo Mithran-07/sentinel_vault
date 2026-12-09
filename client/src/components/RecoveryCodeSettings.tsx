@@ -90,11 +90,11 @@ export function RecoveryCodeSettings() {
   }
 
   return (
-    <div className="space-y-6 border-b border-border/50 pb-8">
+    <div className="space-y-6 border-b border-line/50 pb-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <h2 className="text-lg font-bold text-foreground">Account Recovery Codes</h2>
+            <h2 className="text-lg font-bold text-fg">Account Recovery Codes</h2>
             <Badge
               className={
                 enabled
@@ -105,7 +105,7 @@ export function RecoveryCodeSettings() {
               {enabled ? `Active (${remainingCodes} remaining)` : "Not Configured"}
             </Badge>
           </div>
-          <p className="text-xs text-foreground/50 mt-1">
+          <p className="text-xs text-fg/50 mt-1">
             Single-use 128-bit emergency recovery codes to bypass a lost TOTP authenticator or Passkey.
           </p>
         </div>
@@ -126,25 +126,25 @@ export function RecoveryCodeSettings() {
       )}
 
       {loading ? (
-        <div className="flex items-center justify-center h-20 text-foreground/50">
+        <div className="flex items-center justify-center h-20 text-fg/50">
           <svg className="animate-spin h-5 w-5 text-accent" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
         </div>
       ) : !enabled ? (
-        <div className="p-6 rounded-xl border border-dashed border-border text-center bg-surface/30 space-y-2">
-          <p className="text-sm font-medium text-foreground/70">No recovery codes generated yet</p>
-          <p className="text-xs text-foreground/40 max-w-sm mx-auto">
+        <div className="p-6 rounded-xl border border-dashed border-line text-center bg-surface/30 space-y-2">
+          <p className="text-sm font-medium text-fg/70">No recovery codes generated yet</p>
+          <p className="text-xs text-fg/40 max-w-sm mx-auto">
             Generate 10 emergency codes to ensure you can access your account if you lose your phone or hardware key.
           </p>
         </div>
       ) : (
-        <div className="p-4 rounded-xl border border-border bg-surface flex items-center justify-between">
+        <div className="p-4 rounded-xl border border-line bg-surface flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-lg bg-background border border-border flex items-center justify-center text-base">
+            <div className="w-9 h-9 rounded-lg bg-canvas border border-line flex items-center justify-center text-base">
               🛡️
             </div>
             <div>
-              <p className="text-xs font-semibold text-foreground">Recovery Protection Active</p>
-              <p className="text-xs text-foreground/50">
+              <p className="text-xs font-semibold text-fg">Recovery Protection Active</p>
+              <p className="text-xs text-fg/50">
                 You have {remainingCodes} single-use recovery code(s) remaining in this batch.
               </p>
             </div>
@@ -155,9 +155,9 @@ export function RecoveryCodeSettings() {
       {/* Generated Codes Modal */}
       {generatedCodes && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md bg-surface border border-border rounded-2xl p-6 shadow-2xl space-y-5">
-            <div className="border-b border-border/50 pb-3">
-              <h3 className="text-base font-bold text-foreground flex items-center gap-2">
+          <div className="interaction-sheet max-w-md p-4 sm:p-6 space-y-4">
+            <div className="border-b border-line/50 pb-3">
+              <h3 className="text-base font-bold text-fg flex items-center gap-2">
                 <span>⚠️ Save Your Recovery Codes</span>
               </h3>
               <p className="text-xs text-amber-400 mt-1">
@@ -165,9 +165,9 @@ export function RecoveryCodeSettings() {
               </p>
             </div>
 
-            <div className="grid grid-cols-2 gap-2 bg-background p-4 rounded-xl border border-border font-mono text-xs font-semibold text-foreground text-center">
+            <div className="grid grid-cols-1 min-[375px]:grid-cols-2 gap-2 bg-canvas p-3 rounded-xl border border-line font-mono text-xs font-semibold text-fg text-center">
               {generatedCodes.map((code, idx) => (
-                <div key={idx} className="p-1.5 rounded bg-surface border border-border/50 select-all">
+                <div key={idx} className="p-1.5 rounded bg-surface border border-line/50 break-all select-all">
                   {code}
                 </div>
               ))}
@@ -192,13 +192,13 @@ export function RecoveryCodeSettings() {
               </Button>
             </div>
 
-            <div className="pt-2 border-t border-border/50 space-y-3">
-              <label className="flex items-start gap-2.5 text-xs text-foreground/80 cursor-pointer select-none">
+            <div className="pt-2 border-t border-line/50 space-y-3">
+              <label className="flex items-start gap-2.5 text-xs text-fg/80 cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={confirmedSaved}
                   onChange={(e) => setConfirmedSaved(e.target.checked)}
-                  className="mt-0.5 rounded border-border text-accent focus:ring-accent"
+                  className="mt-0.5 rounded border-line text-accent focus:ring-accent"
                 />
                 <span>I have saved these recovery codes in a safe place. I understand they will not be shown again.</span>
               </label>

@@ -89,10 +89,10 @@ export function ActiveSessions() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/50 pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-line/50 pb-4">
         <div>
-          <h2 className="text-lg font-bold text-foreground">Active Sessions & Devices</h2>
-          <p className="text-xs text-foreground/50 mt-0.5">
+          <h2 className="text-lg font-bold text-fg">Active Sessions & Devices</h2>
+          <p className="text-xs text-fg/50 mt-0.5">
             Manage devices currently signed into your zero-knowledge vault session.
           </p>
         </div>
@@ -108,11 +108,11 @@ export function ActiveSessions() {
       </div>
 
       {loading ? (
-        <div className="flex items-center justify-center h-32 text-foreground/50">
+        <div className="flex items-center justify-center h-32 text-fg/50">
           <svg className="animate-spin h-6 w-6 text-accent" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg>
         </div>
       ) : sessions.length === 0 ? (
-        <p className="text-sm text-foreground/50 py-4">No active sessions found.</p>
+        <p className="text-sm text-fg/50 py-4">No active sessions found.</p>
       ) : (
         <div className="grid gap-3">
           {sessions.map((s) => (
@@ -123,17 +123,17 @@ export function ActiveSessions() {
                   ? "border-accent/40 bg-accent/5 shadow-sm"
                   : s.isSuspicious
                   ? "border-amber-500/40 bg-amber-500/5 shadow-sm"
-                  : "border-border bg-surface"
+                  : "border-line bg-surface"
               }`}
             >
               <div className="flex items-center gap-4 mb-3 sm:mb-0">
-                <div className="w-10 h-10 rounded-lg bg-background border border-border flex items-center justify-center text-lg shrink-0">
+                <div className="w-10 h-10 rounded-lg bg-canvas border border-line flex items-center justify-center text-lg shrink-0">
                   {getDeviceIcon(s.deviceType, s.os)}
                 </div>
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2 mb-1">
-                    <span className="font-medium text-foreground text-sm">{s.browser}</span>
-                    <span className="text-xs text-foreground/50">on {s.os}</span>
+                    <span className="font-medium text-fg text-sm">{s.browser}</span>
+                    <span className="text-xs text-fg/50">on {s.os}</span>
                     {s.isCurrent && (
                       <Badge className="bg-accent text-white hover:bg-accent border-transparent tracking-wide uppercase px-2 py-0">
                         This Device
@@ -145,7 +145,7 @@ export function ActiveSessions() {
                       </Badge>
                     )}
                   </div>
-                  <p className="text-xs text-foreground/50 mt-0.5">
+                  <p className="text-xs text-fg/50 mt-0.5">
                     IP: {s.ipAddress} · Last active: {new Date(s.lastActiveAt).toLocaleString()}
                   </p>
                 </div>

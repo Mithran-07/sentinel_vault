@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api } from "@/lib/api";
+import { ScreenHeading } from "@/components/ScreenHeading";
 import { AppShell } from "@/components/AppShell";
 import { 
   Building2, 
@@ -200,10 +201,11 @@ export default function EnterprisePage() {
   );
 
   return (
-    <AppShell pageTitle="Enterprise & Organizations" headerActions={headerActions}>
+    <AppShell pageTitle="Enterprise">
+      <ScreenHeading title="Enterprise." description="Manage organizations, members and identity providers." action={headerActions} />
       <div className="max-w-6xl mx-auto space-y-6">
         {/* Banner */}
-        <div className="panel p-6 bg-gradient-to-r from-surface-2/60 via-surface to-surface-2/40 border-line flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="panel p-6 bg-surface border-line flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="eyebrow flex items-center gap-1.5 mb-1.5">
               <Building2 size={14} className="text-accent" />

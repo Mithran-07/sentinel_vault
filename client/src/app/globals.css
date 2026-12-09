@@ -5,68 +5,62 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ─────────────────────────────────────────────────────────────────────────
-   Sentinel Precision — Architectural Design System
-   High-assurance enterprise security aesthetic (Dark default, Cohesive Light)
-   ───────────────────────────────────────────────────────────────────────── */
+/* Chalk & Vermilion V2 */
 @layer base {
-  :root,
   html.dark {
     color-scheme: dark;
-    --c-canvas: 9 10 14;          /* #090A0E Deep Obsidian Canvas */
-    --c-surface: 14 16 22;         /* #0E1016 Base Structural Panel */
-    --c-surface-2: 20 23 31;       /* #14171F Elevated Rows & Inputs */
-    --c-surface-3: 28 32 44;       /* #1C202C Interactive Hover & Active */
-    --c-line: 32 37 49;            /* #202531 Precise Hairline Border */
-    --c-line-strong: 48 56 74;     /* #30384A High-Emphasis Border */
-    --c-fg: 245 247 250;           /* #F5F7FA Crisp Primary Text */
-    --c-fg-muted: 148 158 174;     /* #949EAE High-Legibility Secondary */
-    --c-fg-subtle: 98 108 124;     /* #626C7C Metadata & Keyboard Hints */
-    
-    /* Brand Accents */
-    --c-accent: 37 99 235;         /* #2563EB Precision Cobalt / Sapphire */
-    --c-accent-strong: 59 130 246; /* #3B82F6 Interactive Focus / Hover */
+    --c-canvas: 24 26 23;
+    --c-surface: 35 38 32;
+    --c-surface-2: 34 37 31;
+    --c-surface-3: 48 53 44;
+    --c-line: 59 64 54;
+    --c-line-strong: 100 107 94;
+    --c-fg: 245 245 239;
+    --c-fg-muted: 180 185 173;
+    --c-fg-subtle: 169 173 164;
+    --c-accent: 245 139 112;
+    --c-accent-strong: 255 121 85;
+    --c-brand: 240 107 72;
+    --c-action: 181 46 19;
+    --c-action-hover: 198 54 25;
+    --c-selected: 68 43 37;
+    --c-navigation: 16 18 15;
+    --c-cyan: 170 203 215;
+    --c-uv: 204 180 218;
+    --c-lime: 157 203 164;
+    --c-success: 157 203 164;
+    --c-warning: 255 209 140;
+    --c-danger: 255 155 148;
+    --c-info: 170 203 215;
     --c-on-accent: 255 255 255;
-    
-    /* Security & Identity Accents */
-    --c-cyan: 14 165 233;          /* #0EA5E9 Precision Cyan (Crypto Active) */
-    --c-uv: 139 92 246;            /* #8B5CF6 Ultraviolet (Identity / Passkeys) */
-    --c-lime: 16 185 129;          /* #10B981 Signal Emerald (Verified State) */
-    
-    /* Semantic Status */
-    --c-success: 16 185 129;       /* Verified / Passed / Valid */
-    --c-warning: 245 158 11;       /* Stale / Action Required */
-    --c-danger: 239 68 68;         /* Destructive / Expired / Error */
-    --c-info: 59 130 246;          /* Informational Notice */
   }
 
-  html.light {
+  :root, html.light {
     color-scheme: light;
-    --c-canvas: 248 249 251;       /* #F8F9FB Clean Paper Canvas */
-    --c-surface: 255 255 255;      /* #FFFFFF Pure White Structural Panels */
-    --c-surface-2: 241 243 247;    /* #F1F3F7 Secondary Rows */
-    --c-surface-3: 232 236 242;    /* #E8ECF2 Hover States */
-    --c-line: 226 230 238;         /* #E2E6EE Hairline Divider */
-    --c-line-strong: 203 211 222;  /* #CBD3DE Focused Border */
-    --c-fg: 15 20 28;              /* #0F141C Deep Architectural Ink */
-    --c-fg-muted: 74 85 104;       /* #4A5568 Balanced Secondary */
-    --c-fg-subtle: 113 128 150;    /* #718096 Subtle Labels */
-    
-    /* Brand Accents */
-    --c-accent: 29 78 216;         /* #1D4ED8 Authoritative Blue (8.5:1) */
-    --c-accent-strong: 30 64 175;  /* #1E40AF */
+    --c-canvas: 243 243 239;
+    --c-surface: 255 255 255;
+    --c-surface-2: 248 248 245;
+    --c-surface-3: 230 231 225;
+    --c-line: 216 218 211;
+    --c-line-strong: 168 172 163;
+    --c-fg: 32 33 31;
+    --c-fg-muted: 98 103 94;
+    --c-fg-subtle: 98 103 94;
+    --c-accent: 181 46 19;
+    --c-accent-strong: 154 38 14;
+    --c-brand: 214 66 32;
+    --c-action: 181 46 19;
+    --c-action-hover: 154 38 14;
+    --c-selected: 248 229 221;
+    --c-navigation: 39 41 35;
+    --c-cyan: 45 96 112;
+    --c-uv: 105 71 100;
+    --c-lime: 49 112 75;
+    --c-success: 49 112 75;
+    --c-warning: 121 80 22;
+    --c-danger: 161 40 49;
+    --c-info: 45 96 112;
     --c-on-accent: 255 255 255;
-    
-    /* Security & Identity Accents */
-    --c-cyan: 2 132 199;           /* #0284C7 */
-    --c-uv: 109 40 217;            /* #6D28D9 */
-    --c-lime: 5 150 105;           /* #059669 */
-    
-    /* Semantic Status */
-    --c-success: 5 150 105;
-    --c-warning: 217 119 6;
-    --c-danger: 220 38 38;
-    --c-info: 37 99 235;
   }
 
   html {
@@ -170,5 +164,64 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+.vault-motif {
+  display: grid;
+  align-items: stretch;
+  aspect-ratio: 1.53;
+  padding: clamp(10px, 2vw, 20px);
+}
+
+.vault-motif-frame {
+  display: grid;
+  align-items: stretch;
+  border: 1px solid #62675e;
+  border-radius: 20px;
+  padding: clamp(8px, 2.2vw, 32px);
+}
+
+.vault-motif-accent {
+  border: 3px solid rgb(var(--c-brand));
+}
+
+.vault-motif-frame > img {
+  align-self: center;
+  justify-self: center;
+}
+
+/* The navigation surface stays dark in both schemes. Portal dialogs use the page theme. */
+.workspace-navigation {
+  color-scheme: dark;
+  color: #f5f5ef;
+  background: rgb(var(--c-navigation));
+  --c-surface: 39 41 35;
+  --c-surface-2: 48 52 43;
+  --c-surface-3: 59 64 54;
+  --c-line: 75 80 68;
+  --c-line-strong: 112 120 104;
+  --c-fg: 245 245 239;
+  --c-fg-muted: 214 217 207;
+  --c-fg-subtle: 180 185 173;
+  --c-accent: 245 139 112;
+  --c-danger: 255 155 148;
+}
+
+@layer components {
+  .auth-layout { @apply min-h-dvh bg-canvas lg:grid lg:grid-cols-[42%_minmax(0,1fr)]; }
+  .auth-editorial { @apply flex flex-col gap-14 bg-navigation p-5 text-white sm:px-8 lg:min-h-dvh lg:px-[10%]; }
+  .auth-editorial h2 { @apply font-display text-[clamp(3rem,5.3vw,5rem)] font-bold leading-none; }
+  .auth-editorial p { @apply text-base leading-relaxed text-white/75; }
+  .auth-brand { @apply flex min-h-11 w-fit items-center gap-2.5 font-display text-lg font-bold; }
+  .auth-main { @apply grid content-center justify-items-center px-4 py-8 lg:px-8; }
+  .auth-card { @apply w-full max-w-lg rounded-xl border border-line bg-surface p-5 sm:p-9; }
+  .auth-card h1, .screen-heading h1 { @apply font-display text-4xl font-bold leading-tight; }
+  .auth-card p, .screen-heading p { @apply mt-1.5 text-base text-fg-muted; }
+  .screen-heading { @apply mb-5 flex flex-wrap items-end justify-between gap-3; }
+  .interaction-sheet { @apply relative z-10 flex min-h-0 w-full flex-col overflow-y-auto overscroll-contain rounded-panel border border-line border-t-[3px] border-t-brand bg-surface; max-height: calc(100dvh - 2rem); }
+  .mobile-actions { padding-bottom: max(.5rem, env(safe-area-inset-bottom)); }
+  @media (max-width: 639px) {
+    .interaction-sheet { max-height: calc(100dvh - 1rem); }
   }
 }

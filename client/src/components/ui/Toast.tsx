@@ -46,7 +46,10 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   const showToast = useCallback(
     ({ type = "info", title, message, duration = 4000 }: { type?: ToastType; title?: string; message: string; duration?: number }) => {
       const id = `${Date.now()}-${Math.random().toString(36).substring(2, 9)}`;
-      setToasts((prev) => [...prev, { id, type, title, message }]);
+      setToasts((prev) => [
+        ...prev.filter((toast) => toast.type !== type || toast.title !== title || toast.message !== message),
+        { id, type, title, message },
+      ]);
       if (duration > 0) {
         setTimeout(() => removeToast(id), duration);
       }
@@ -65,7 +68,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       <div
         aria-live="polite"
         aria-atomic="true"
-        className="fixed bottom-4 right-4 z-[9999] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"
+        className="fixed inset-x-3 top-3 z-[9999] flex flex-col gap-2 pointer-events-none sm:inset-x-auto sm:right-4 sm:top-auto sm:bottom-4 sm:w-full sm:max-w-sm"
       >
         {toasts.map((t) => (
           <div

@@ -7,7 +7,7 @@ import Link from "next/link";
 import { deriveMasterKey, deriveAuthHash, decryptVaultKey } from "@/lib/crypto";
 import { api, setTokens, clearTokens } from "@/lib/api";
 import { useVault } from "@/context/VaultContext";
-import { Shield, Mail, Lock, Eye, EyeOff, ArrowRight, Building, KeyRound, AlertCircle } from "lucide-react";
+import { Mail, Lock, Eye, EyeOff, ArrowRight, Building, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 
@@ -174,39 +174,37 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="bg-canvas text-fg min-h-screen flex flex-col relative overflow-x-hidden selection:bg-accent/20">
-      {/* Background Atmosphere */}
-      <div className="absolute inset-0 subtle-grid opacity-50 pointer-events-none" />
-
-      {/* Top Header */}
-      <header className="w-full max-w-6xl mx-auto px-6 py-6 flex items-center justify-between relative z-10">
-        <Link href="/" className="flex items-center gap-2.5 text-fg hover:opacity-90 transition-opacity">
-          <div className="w-8 h-8 rounded-lg bg-surface-2 border border-line flex items-center justify-center text-accent shadow-xs">
-            <Shield size={17} className="fill-accent/20" />
-          </div>
-          <span className="font-display font-bold text-sm tracking-tight">Sentinel Vault</span>
+    <div className="min-h-screen bg-canvas text-fg lg:grid lg:grid-cols-[46%_minmax(0,1fr)]">
+      <aside className="flex flex-col gap-7 bg-navigation p-6 text-white sm:p-8 lg:min-h-screen lg:gap-12 lg:px-[8%]">
+        <Link href="/" className="flex w-fit items-center gap-2.5 font-display text-lg font-bold">
+          <img src="/brand/sentinel-mark.svg" width={36} height={36} alt="" />
+          Sentinel Vault
         </Link>
-        <div className="flex items-center gap-2.5 text-2xs text-fg-muted font-mono">
-          <span>Need an account?</span>
-          <Link href="/register">
-            <Button variant="secondary" size="xs">
-              Create Vault
-            </Button>
-          </Link>
-        </div>
-      </header>
-
-      {/* Main Login Card */}
-      <main className="flex-1 flex items-center justify-center p-4 relative z-10 my-auto">
-        <div className="w-full max-w-[400px] bg-surface rounded-xl border border-line shadow-popover p-7 flex flex-col">
-          
-          {/* Card Header */}
-          <div className="text-center mb-6">
-            <div className="w-10 h-10 rounded-xl bg-surface-2 border border-line flex items-center justify-center mx-auto mb-3 text-accent shadow-xs">
-              <KeyRound size={18} />
+        <p className="font-display text-2xl font-bold lg:hidden">Privacy by design.</p>
+        <div className="hidden lg:block">
+          <h2 className="font-display text-[clamp(3.5rem,5.4vw,5rem)] font-bold leading-[.98]">Privacy.<br />By design.</h2>
+          <div className="my-5 h-[7px] w-28 rounded-sm bg-brand" aria-hidden="true" />
+          <p className="text-lg text-white/75">Your master password unlocks your vault locally.</p>
+          <div className="vault-motif mt-6" aria-hidden="true">
+            <div className="vault-motif-frame">
+              <div className="vault-motif-frame vault-motif-accent">
+                <div className="vault-motif-frame">
+                  <img src="/brand/sentinel-mark.svg" width={36} height={36} alt="" />
+                </div>
+              </div>
             </div>
-            <h1 className="text-xl font-bold font-display text-fg tracking-tight">Unlock Your Vault</h1>
-            <p className="text-2xs text-fg-muted mt-1 font-mono">Zero-knowledge client-side decryption</p>
+          </div>
+        </div>
+      </aside>
+      <main className="flex min-w-0 flex-col items-center gap-6 px-4 py-6 sm:px-8 lg:justify-center">
+        <div className="flex w-full max-w-[568px] justify-end gap-3 text-sm text-fg-muted">
+          <span>New to Sentinel Vault?</span>
+          <Link href="/register" className="font-semibold text-accent hover:underline">Create an account</Link>
+        </div>
+        <div className="w-full max-w-[568px] rounded-[14px] border border-line bg-surface p-6 sm:p-10">
+          <div className="mb-6">
+            <h1 className="font-display text-4xl font-bold">{challenge ? "Verify your identity." : "Unlock your vault."}</h1>
+            <p className="mt-2 text-base text-fg-muted">{ssoCallback ? "Use your master password to decrypt your vault locally." : "Sign in to access your encrypted credentials."}</p>
           </div>
 
           {/* Error Banner */}
@@ -280,7 +278,7 @@ export default function LoginPage() {
               <Button
                 type="submit"
                 variant="primary"
-                className="w-full h-9 text-xs font-medium"
+                className="w-full min-h-12 text-sm font-semibold"
                 isLoading={busy}
               >
                 {!busy && (
@@ -323,11 +321,6 @@ export default function LoginPage() {
           </div>
         </div>
       </main>
-
-      {/* Footer */}
-      <footer className="py-6 text-center text-2xs font-mono text-fg-subtle relative z-10">
-        <p>AES-256-GCM Envelope Encryption &bull; SHA-256 Tamper-Evident Ledger</p>
-      </footer>
     </div>
   );
 }

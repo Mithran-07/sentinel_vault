@@ -99,11 +99,11 @@ export function MfaSettings() {
   }
 
   return (
-    <div className="space-y-6 border-b border-border/50 pb-8">
+    <div className="space-y-6 border-b border-line/50 pb-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <h2 className="text-lg font-bold text-foreground">Two-Factor Authentication (TOTP)</h2>
+            <h2 className="text-lg font-bold text-fg">Two-Factor Authentication (TOTP)</h2>
             <Badge
               className={
                 enabled
@@ -114,7 +114,7 @@ export function MfaSettings() {
               {loading ? "Checking..." : enabled ? "Enabled" : "Disabled"}
             </Badge>
           </div>
-          <p className="text-xs text-foreground/50 mt-1">
+          <p className="text-xs text-fg/50 mt-1">
             Require a 6-digit security code from Google Authenticator, Authy, or 1Password when logging into your vault.
           </p>
         </div>
@@ -143,14 +143,14 @@ export function MfaSettings() {
       {/* Setup Modal */}
       {setupModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md bg-surface border border-border rounded-2xl p-6 shadow-2xl space-y-6">
-            <div className="flex items-center justify-between border-b border-border/50 pb-4">
-              <h3 className="text-lg font-bold text-foreground">Set up Two-Factor Authentication</h3>
-              <button onClick={() => setSetupModalOpen(false)} className="text-foreground/40 hover:text-foreground transition-colors">✕</button>
+          <div className="interaction-sheet max-w-md p-4 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-line/50 pb-4">
+              <h3 className="text-lg font-bold text-fg">Set up Two-Factor Authentication</h3>
+              <button onClick={() => setSetupModalOpen(false)} className="text-fg/40 hover:text-fg transition-colors">✕</button>
             </div>
 
             <div className="space-y-4">
-              <p className="text-xs text-foreground/60">
+              <p className="text-xs text-fg/60">
                 1. Scan this QR code using your authenticator app (Google Authenticator, Authy, etc.):
               </p>
 
@@ -161,15 +161,15 @@ export function MfaSettings() {
               )}
 
               {manualKey && (
-                <div className="bg-background border border-border rounded-lg p-3 text-center">
-                  <p className="text-[10px] text-foreground/40 uppercase tracking-wider font-bold mb-1">Manual Setup Key</p>
+                <div className="bg-canvas border border-line rounded-lg p-3 text-center">
+                  <p className="text-[10px] text-fg/40 uppercase tracking-wider font-bold mb-1">Manual Setup Key</p>
                   <code className="text-xs text-accent font-mono select-all font-semibold">{manualKey}</code>
                 </div>
               )}
 
               <form onSubmit={handleVerifySetup} className="space-y-4 pt-2">
                 <div className="space-y-1">
-                  <label className="text-xs font-medium text-foreground/80">2. Enter 6-digit code to verify:</label>
+                  <label className="text-xs font-medium text-fg/80">2. Enter 6-digit code to verify:</label>
                   <Input
                     required
                     maxLength={6}
@@ -210,19 +210,19 @@ export function MfaSettings() {
       {/* Disable Modal */}
       {disableModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-md bg-surface border border-border rounded-2xl p-6 shadow-2xl space-y-6">
-            <div className="flex items-center justify-between border-b border-border/50 pb-4">
-              <h3 className="text-lg font-bold text-foreground">Disable Two-Factor Authentication</h3>
-              <button onClick={() => setDisableModalOpen(false)} className="text-foreground/40 hover:text-foreground transition-colors">✕</button>
+          <div className="interaction-sheet max-w-md p-4 sm:p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-line/50 pb-4">
+              <h3 className="text-lg font-bold text-fg">Disable Two-Factor Authentication</h3>
+              <button onClick={() => setDisableModalOpen(false)} className="text-fg/40 hover:text-fg transition-colors">✕</button>
             </div>
 
             <form onSubmit={handleDisableMfa} className="space-y-4">
-              <p className="text-xs text-foreground/60">
+              <p className="text-xs text-fg/60">
                 To confirm MFA disablement, enter a current 6-digit code from your authenticator app. For security, all other active sessions will be disconnected.
               </p>
 
               <div className="space-y-1">
-                <label className="text-xs font-medium text-foreground/80">Current 6-digit Code:</label>
+                <label className="text-xs font-medium text-fg/80">Current 6-digit Code:</label>
                 <Input
                   required
                   maxLength={6}

@@ -19,7 +19,7 @@ export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElemen
 
 const variants: Record<ButtonVariant, string> = {
   primary:
-    "bg-accent text-white border border-accent/20 hover:bg-accent-strong shadow-xs active:translate-y-[0.5px]",
+    "bg-action text-on-accent border border-action hover:bg-action-hover shadow-xs active:translate-y-[0.5px]",
   secondary:
     "bg-surface-2 text-fg border border-line hover:border-line-strong hover:bg-surface-3 shadow-xs active:translate-y-[0.5px]",
   ghost:
@@ -27,7 +27,7 @@ const variants: Record<ButtonVariant, string> = {
   subtle:
     "bg-transparent text-fg-muted hover:text-fg hover:bg-surface-2 active:translate-y-[0.5px]",
   danger:
-    "bg-danger text-white border border-danger/30 hover:bg-danger/90 shadow-xs active:translate-y-[0.5px]",
+    "bg-danger/15 text-danger border border-danger/30 hover:bg-danger/25 shadow-xs active:translate-y-[0.5px]",
   dangerGhost:
     "bg-transparent text-danger border border-danger/30 hover:bg-danger/10 active:translate-y-[0.5px]",
   indigoGhost:

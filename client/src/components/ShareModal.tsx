@@ -111,21 +111,21 @@ export function ShareModal({ vaultItemId, data, onClose }: ShareModalProps) {
     >
       <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
       <div
-        className="relative bg-surface border border-line rounded-2xl shadow-pop w-full max-w-[500px] overflow-hidden z-10 flex flex-col animate-pop-in"
+        className="interaction-sheet max-w-[500px] animate-pop-in"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-6 py-4.5 border-b border-line flex items-center justify-between bg-surface-2/40">
+        <div className="px-4 sm:px-6 py-4 border-b border-line flex shrink-0 items-center justify-between bg-surface">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-surface border border-accent/30 text-accent flex items-center justify-center">
               <Lock size={16} />
             </div>
             <div>
-              <h2 className="font-display text-base font-bold text-fg tracking-tight">
-                Secure Link Share
+              <h2 className="font-display text-2xl font-bold text-fg tracking-tight">
+                {revoked ? "Link revoked." : shareLink ? "Your share link is ready." : "Share credential."}
               </h2>
               <p className="text-[11px] font-mono text-accent">
-                Zero-knowledge key fragment delivery
+                Choose how long the private link remains available.
               </p>
             </div>
           </div>
@@ -139,7 +139,7 @@ export function ShareModal({ vaultItemId, data, onClose }: ShareModalProps) {
         </div>
 
         {/* Content Area */}
-        <div className="p-6 flex flex-col gap-5">
+        <div className="px-4 py-5 sm:px-6 flex min-h-0 flex-col gap-5 overflow-y-auto">
           {/* Item Preview */}
           <div className="flex items-center gap-3.5 p-3 rounded-xl border border-line bg-surface-2/50">
             <div className="w-9 h-9 rounded-lg bg-surface border border-line flex items-center justify-center shrink-0">
@@ -256,7 +256,7 @@ export function ShareModal({ vaultItemId, data, onClose }: ShareModalProps) {
         </div>
 
         {/* Footer Actions */}
-        <div className="px-6 py-4 border-t border-line bg-surface-2/30 flex items-center justify-between">
+        <div className="px-4 sm:px-6 py-4 border-t border-line bg-surface flex shrink-0 flex-wrap gap-2 items-center justify-between">
           {!shareLink && !revoked ? (
             <>
               <Button variant="ghost" onClick={onClose}>

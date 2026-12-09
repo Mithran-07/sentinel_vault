@@ -33,6 +33,7 @@ import {
   AlertCircle
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { VaultMark, VaultMotif } from "@/components/VaultMotif";
 import { Badge } from "@/components/ui/Badge";
 
 export default function LandingPage() {
@@ -66,7 +67,7 @@ export default function LandingPage() {
       step: "04",
       title: "Tamper-Evident SHA-256 Audit Chain",
       tag: "Mathematical Proof",
-      desc: "Every vault action computes H_n = SHA256(H_{n-1} || event). Any alteration or truncation of historical records causes immediate, verifiable chain failure.",
+      desc: "Every vault action computes H_n = SHA256(H_{n-1} || event). The verifier checks recorded event hashes and links. Detecting removal of the final records requires an independently retained chain tip.",
       spec: "Chained event hashes • Monotonic sequence • Client verifiable",
     },
   ];
@@ -78,115 +79,57 @@ export default function LandingPage() {
 
   return (
     <div className="min-h-screen bg-canvas text-fg selection:bg-accent/20 selection:text-accent flex flex-col relative overflow-x-hidden">
-      {/* Background Subtle Atmosphere */}
-      <div className="absolute inset-0 subtle-grid opacity-60 pointer-events-none" />
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[1000px] h-[500px] bg-accent/5 rounded-full blur-[140px] pointer-events-none" />
-
-      {/* ── TOP NAVIGATION ──────────────────────────────────────────────── */}
-      <nav className="fixed top-0 inset-x-0 z-50 bg-canvas/80 backdrop-blur-xl border-b border-line">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-15 flex items-center justify-between">
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="w-8 h-8 rounded-lg bg-surface-2 border border-line flex items-center justify-center text-accent group-hover:border-accent/40 transition-colors shadow-xs">
-              <Shield size={18} className="fill-accent/20" />
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="font-display font-bold text-sm tracking-tight text-fg">Sentinel Vault</span>
-              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-surface-2 border border-line text-fg-subtle">
-                Zero-Knowledge
-              </span>
-            </div>
+      <nav aria-label="Main navigation" className="mx-auto flex w-[calc(100%-2rem)] max-w-[1288px] flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-line py-4 sm:w-[calc(100%-4rem)]">
+        <Link href="/" className="flex items-center gap-2.5 font-display text-lg font-bold">
+          <VaultMark />
+          Sentinel Vault
+        </Link>
+        <div className="order-last flex w-full flex-wrap items-center gap-5 text-sm text-fg-muted md:order-none md:w-auto">
+          <a href="#product" className="py-2 hover:text-fg">Product</a>
+          <a href="#architecture" className="py-2 hover:text-fg">Security</a>
+          <Link href="/enterprise/login" className="py-2 hover:text-fg">Enterprise</Link>
+        </div>
+        <div className="flex items-center gap-3 text-sm font-semibold">
+          <Link href="/login" className="py-3 hover:text-accent">Sign in</Link>
+          <Link href="/register" className="inline-flex min-h-11 items-center rounded-btn bg-action px-4 text-on-accent hover:bg-action-hover">
+            Open your vault
           </Link>
-
-          <div className="hidden md:flex items-center gap-7 text-xs font-medium text-fg-muted">
-            <a href="#product" className="hover:text-fg transition-colors">
-              Product Workspace
-            </a>
-            <a href="#architecture" className="hover:text-fg transition-colors">
-              Cryptography
-            </a>
-            <a href="#capabilities" className="hover:text-fg transition-colors">
-              Capabilities
-            </a>
-            <a href="#trust" className="hover:text-fg transition-colors">
-              Threat Model
-            </a>
-            <Link href="/enterprise" className="hover:text-fg transition-colors">
-              Enterprise
-            </Link>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <Link href="/login" className="text-xs font-medium text-fg-muted hover:text-fg px-2.5 py-1.5 transition-colors">
-              Sign In
-            </Link>
-            <Link href="/register">
-              <Button variant="primary" size="sm" className="gap-1.5">
-                <span>Open Your Vault</span>
-                <ArrowRight size={13} />
-              </Button>
-            </Link>
-          </div>
         </div>
       </nav>
 
-      {/* ── HERO SECTION ────────────────────────────────────────────────── */}
-      <header className="pt-32 pb-16 md:pt-40 md:pb-24 px-4 sm:px-6 lg:px-8 relative z-10">
-        <div className="max-w-4xl mx-auto text-center space-y-6">
-          {/* Eyebrow */}
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-surface-2 border border-line text-2xs font-mono text-fg-muted">
-            <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
-            <span>ZERO-KNOWLEDGE CREDENTIAL PLATFORM</span>
-            <span className="text-line">•</span>
-            <span className="text-fg-subtle">AES-256-GCM / Argon2id</span>
+      <header className="mx-auto w-[calc(100%-2rem)] max-w-[1288px] sm:w-[calc(100%-4rem)]">
+        <div className="grid items-center gap-8 py-8 md:grid-cols-2 md:gap-12 lg:py-10">
+          <div className="space-y-5">
+            <h1 className="font-display text-[clamp(3rem,6.1vw,6rem)] font-bold leading-[.98] tracking-[-.045em]">
+              Own your<br className="hidden lg:block" /> digital life.
+            </h1>
+            <div className="h-[7px] w-28 rounded-sm bg-brand" aria-hidden="true" />
+            <div className="space-y-2">
+              <p className="text-xl font-semibold">Your credentials belong to you.</p>
+              <p className="max-w-sm text-lg text-fg-muted">Protect logins, keys and notes in a private workspace. Encryption happens in your browser before anything leaves it.</p>
+            </div>
+            <div className="flex flex-wrap gap-3 pt-2 text-sm font-semibold">
+              <Link href="/register" className="inline-flex min-h-12 items-center rounded-btn bg-action px-5 text-on-accent hover:bg-action-hover">Create your vault</Link>
+              <a href="#product" className="inline-flex min-h-12 items-center rounded-btn border border-line bg-surface px-5 hover:bg-surface-2">Explore the product</a>
+            </div>
           </div>
 
-          {/* Headline */}
-          <h1 className="font-display text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-fg leading-[1.1]">
-            Your secrets. Your control. <br />
-            <span className="text-fg-muted font-normal">Zero compromise.</span>
-          </h1>
-
-          {/* Subtitle */}
-          <p className="text-sm sm:text-base text-fg-muted max-w-2xl mx-auto leading-relaxed">
-            The zero-knowledge credential vault built for engineering teams and security-first organizations.
-            All encryption executes in your browser memory. Plaintext keys and secrets never reach our servers.
-          </p>
-
-          {/* Action Row */}
-          <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-3">
-            <Link href="/register" className="w-full sm:w-auto">
-              <Button variant="primary" size="lg" className="w-full sm:w-auto gap-2">
-                <span>Open Your Vault</span>
-                <ArrowRight size={15} />
-              </Button>
-            </Link>
-            <a href="#product" className="w-full sm:w-auto">
-              <Button variant="secondary" size="lg" className="w-full sm:w-auto gap-2">
-                <span>Explore the Interface</span>
-              </Button>
-            </a>
-          </div>
-
-          {/* Cryptographic Assurance Ticker */}
-          <div className="pt-8 flex flex-wrap items-center justify-center gap-x-8 gap-y-3 text-2xs font-mono text-fg-subtle border-t border-line/60 max-w-2xl mx-auto">
-            <div className="flex items-center gap-1.5">
-              <CheckCircle2 size={13} className="text-lime" />
-              <span>Client-Side AES-256-GCM</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <CheckCircle2 size={13} className="text-lime" />
-              <span>Argon2id KDF Derivation</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <CheckCircle2 size={13} className="text-lime" />
-              <span>SHA-256 Chained Audit Trail</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <CheckCircle2 size={13} className="text-lime" />
-              <span>FIDO2 Passkey Support</span>
+          <div className="rounded-[14px] bg-navigation px-5 py-6 text-white sm:px-8 sm:py-7">
+            <div className="font-mono text-xs uppercase tracking-wider text-[#b4b9ad]">Private workspace</div>
+            <VaultMotif />
+            <div className="border-t border-white/20 pt-4">
+              <p className="font-display text-2xl font-semibold">Private by architecture.</p>
+              <p className="mt-1 font-mono text-xs text-[#b4b9ad]">AES-256-GCM / ARGON2ID</p>
             </div>
           </div>
         </div>
+
+        <ul aria-label="Security technologies" className="flex flex-wrap justify-between gap-x-5 gap-y-3 border-y border-line py-5 font-mono text-xs text-fg-muted">
+          <li>AES-256-GCM</li>
+          <li>Argon2id</li>
+          <li>WebAuthn</li>
+          <li>SHA-256 audit chain</li>
+        </ul>
       </header>
 
       {/* ── PRODUCT SHOWCASE MOCKUP ─────────────────────────────────────── */}

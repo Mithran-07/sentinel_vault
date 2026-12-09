@@ -113,18 +113,18 @@ export function ItemModal({
     >
       <div className="fixed inset-0" onClick={onClose} aria-hidden="true" />
       <div
-        className="relative bg-surface border border-line rounded-2xl shadow-pop w-full max-w-[620px] overflow-hidden z-10 flex flex-col max-h-[92vh] animate-pop-in"
+        className="interaction-sheet max-w-[620px] animate-pop-in"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-6 py-4.5 border-b border-line flex items-center justify-between bg-surface-2/40">
+        <div className="px-4 sm:px-6 py-4 border-b border-line flex shrink-0 items-center justify-between bg-surface">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-lg bg-surface border border-accent/30 text-accent flex items-center justify-center">
               <Lock size={16} />
             </div>
             <div>
-              <h2 className="font-display text-base font-bold text-fg tracking-tight">
-                {initial ? `Edit ${TYPE_LABELS[selectedType]}` : "New Credential"}
+              <h2 className="font-display text-2xl font-bold text-fg tracking-tight">
+                {initial ? `Edit ${TYPE_LABELS[selectedType]}` : `New ${TYPE_LABELS[selectedType].toLowerCase()}`}
               </h2>
               <p className="text-[11px] font-mono text-accent">
                 Client-side AES-256-GCM encryption
@@ -141,7 +141,7 @@ export function ItemModal({
         </div>
 
         {/* Content Body */}
-        <form onSubmit={handleFormSubmit} className="p-6 flex flex-col gap-5 overflow-y-auto flex-1">
+        <form onSubmit={handleFormSubmit} className="px-4 py-5 sm:px-6 flex min-h-0 flex-col gap-5 overflow-y-auto overflow-y-auto flex-1">
           {/* Destination Wallet */}
           <div className="flex flex-col gap-1.5">
             <label className="label flex items-center gap-1.5">
@@ -165,7 +165,7 @@ export function ItemModal({
           {!initial && (
             <div className="flex flex-col gap-1.5">
               <label className="label">Item Category</label>
-              <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 p-1 bg-surface-2/60 rounded-xl border border-line">
+              <div className="grid grid-cols-3 sm:grid-cols-2 sm:grid-cols-3 gap-1.5 p-1 bg-surface-2/60 rounded-xl border border-line">
                 {(Object.keys(TYPE_LABELS) as ItemType[]).map((type) => {
                   const Icon = TYPE_ICONS[type];
                   const isSelected = selectedType === type;
@@ -174,14 +174,14 @@ export function ItemModal({
                       key={type}
                       type="button"
                       onClick={() => handleTypeChange(type)}
-                      className={`flex flex-col items-center justify-center py-2 px-1 rounded-lg text-xs transition-all ${
+                      className={`flex flex-col items-center justify-center min-h-12 px-1.5 rounded-btn text-xs transition-all ${
                         isSelected
-                          ? "bg-surface text-accent font-semibold border border-accent/40 shadow-sm"
+                          ? "bg-selected text-accent font-semibold border border-accent/35"
                           : "text-fg-subtle hover:text-fg hover:bg-surface/50"
                       }`}
                     >
                       <Icon size={16} className="mb-1" />
-                      <span className="truncate text-[10px]">{TYPE_LABELS[type]}</span>
+                      <span className="text-center leading-tight">{TYPE_LABELS[type]}</span>
                     </button>
                   );
                 })}
